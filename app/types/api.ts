@@ -430,3 +430,95 @@ export interface ReceiptPreview {
   damaged_value: number
   lines: ReceiptPreviewLine[]
 }
+
+export interface CustomerInvoice {
+  id: number
+  number: string
+  date: string | null
+  due_date: string | null
+  days_late: number
+  total: number
+  balance_due: number
+}
+
+export interface CustomerDetail extends Customer {
+  invoices: CustomerInvoice[]
+  activity: { at: string | null, what: string, amount: number }[]
+}
+
+export interface CustomerListMeta {
+  counts: { all: number, credit: number, overdue: number, nocredit: number }
+  totals: { owed: number, overdue: number, accounts_with_balance: number, collected_this_month: number } | null
+}
+
+export type CustomerPaymentMethod = 'cash' | 'ewallet' | 'check' | 'bank'
+
+export interface PaymentAllocation {
+  sale_number: string
+  open: number
+  applied: number
+  remaining: number
+}
+
+export interface CustomerPayment {
+  id: number
+  number: string
+  amount: number
+  method: CustomerPaymentMethod
+  method_label: string
+  reference: string | null
+  allocations?: { sale_number: string, amount: number, balance_after: number }[]
+  created_at: string | null
+}
+
+export interface DashboardSummary {
+  range: 'today' | 'week' | 'mtd'
+  range_label: string
+  kpis: {
+    net_sales: number
+    sales_count: number
+    gross_profit: number
+    margin_pct: number | null
+    inventory_value: number
+    product_count: number
+    low_count: number
+    out_count: number
+  }
+  daily: { date: string, label: string, net: number, is_today: boolean }[]
+  attention: { tag: string, tone: 'warning' | 'error' | 'info', title: string, sub: string, link: string }[]
+  reorder: { product_id: number, sku: string, name: string, unit: Unit, available: number, reorder_level: number, on_order: number }[]
+  collected_today: { rows: { label: string, amount: number }[], total: number }
+  top_sellers: { name: string, net: number }[]
+}
+
+export type ReportColumnType = 'text' | 'int' | 'money' | 'qty' | 'pct'
+
+export interface ReportColumn {
+  key: string
+  label: string
+  type: ReportColumnType
+  align: 'left' | 'right'
+  strong: boolean
+}
+
+export interface Report {
+  key: string
+  group: string
+  title: string
+  periodic: boolean
+  period: string | null
+  period_label: string
+  description: string
+  columns: ReportColumn[]
+  rows: Record<string, string | number | null>[]
+  totals: Record<string, string | number | null> | null
+  kpis: { label: string, value: string | number | null, type: ReportColumnType, tone: 'default' | 'success' | 'warning' | 'error' }[]
+  note: string
+}
+
+export interface ReportLibraryItem {
+  key: string
+  group: string
+  title: string
+  periodic: boolean
+}

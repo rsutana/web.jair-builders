@@ -39,6 +39,11 @@ Design source and phases: see `../CLAUDE.md`. Load the `nuxt-ui` skill before UI
 - Print views: `/print/receipt/:id` (80 mm, `?reprint=1`) and `/print/invoice/:id` (A4) open in a new window and call `window.print()`.
 - Detail and edit views open in `USlideover` (`:ui="{ content: 'max-w-xl', body: 'bg-concrete' }"`); confirmations in `UModal`.
 
+## Screens
+
+`/login`, `/forgot-password`, `/reset-password`, `/account/password` (auth layout) · `/pos`, `/sales` (counter layout) · `/dashboard`, `/products`, `/stock`, `/purchasing`, `/purchasing/receive/:id|direct`, `/customers`, `/reports/:report`, `/admin` (back office) · `/print/receipt/:id`, `/print/invoice/:id`, `/print/statement/:id`.
+Reports render generically from the API's `columns[].type` via `utils/report-format.ts` `formatCell()`. Sidebar badges come from `GET /nav-counts` (`useNavBadges()`).
+
 ## Conventions
 
 - Components: `app/components/{area}/{Name}.vue` → `<{Area}{Name}>` (e.g. `components/app/PagePanel.vue` → `<AppPagePanel>`).
