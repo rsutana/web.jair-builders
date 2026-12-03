@@ -1,0 +1,195 @@
+<script setup lang="ts">
+import type { OwnerAuthorization, RequiredAuthorization } from '~/types/api'
+import type { ApiError } from '~/utils/api-error'
+import { pressKey } from '~/utils/keypad'
+import type { KeypadKey } from '~/utils/keypad'
+
+/**
+ * The Owner types their PIN on the clerk's screen. One PIN entry approves every listed
+ * requirement (each becomes its own logged AUTH-… record).
+ */
+const props = withDefaults(defineProps<{
+  requirements: RequiredAuthorization[]
+  reasons: string[]
+  title?: string
+  /** Use this reason and skip the reason chips (e.g. the void reason already chosen). */
+  presetReason?: string | null
+}>(), { title: 'Owner authorization', presetReason: null })
+
+const open = defineModel<boolean>('open', { default: false })
+const emit = defineEmits<{ authorized: [authorizations: OwnerAuthorization[]], cancel: [] }>()
+
+const api = useApi()
+const reason = ref<string | null>(null)
+const pin = ref('')
+const message = ref('')
+const isError = ref(false)
+const busy = ref(false)
+
+watch(open, (value) => {
+  if (value) {
+    reason.value = props.presetReason
+    pin.value = ''
+    message.value = ''
+    isError.value = false
+  }
+})
+
+const reasonOptions = computed(() => props.reasons.map(label => ({ value: label, label })))
+const ready = computed(() => reason.value !== null && !busy.value)
+const prompt = computed(() => message.value || (reason.value ? 'Owner enters PIN' : 'Pick a reason first'))
+const keys: KeypadKey[] = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫']
+
+async function press(key: KeypadKey) {
+  if (!ready.value) {
+    return
+  }
+  pin.value = pressKey(pin.value, key, { maxLength: 4, allowDecimal: false })
+  message.value = ''
+  isError.value = false
+
+  if (pin.value.length === 4) {
+    await submit()
+  }
+}
+
+async function submit() {
+  busy.value = true
+  try {
+    const granted: OwnerAuthorization[] = []
+
+    for (const need of props.requirements) {
+      granted.push(await api.post<OwnerAuthorization>('/authorizations', {
+        pin: pin.value,
+        action: need.action,
+        reason: reason.value,
+        context: need.context,
+        amount: need.amount
+      }))
+    }
+    emit('authorized', granted)
+    open.value = false
+  } catch (caught) {
+    const error = caught as ApiError
+    message.value = error.message
+    isError.value = true
+    pin.value = ''
+  } finally {
+    busy.value = false
+  }
+}
+
+function cancel() {
+  open.value = false
+  emit('cancel')
+}
+</script>
+
+<template>
+  <UModal
+    v-model:open="open"
+    :title="title"
+    :dismissible="false"
+    :close="false"
+    :ui="{ content: 'max-w-2xl' }"
+  >
+    <template #body>
+      <div class="grid gap-6 sm:grid-cols-[1fr_280px]">
+        <div class="flex flex-col gap-4">
+          <ul class="flex flex-col gap-2">
+            <li
+              v-for="(need, index) in requirements"
+              :key="index"
+              class="flex gap-2 rounded-xl bg-primary-50 p-3 text-[15px] text-ink"
+            >
+              <UIcon
+                name="i-lucide-shield-alert"
+                class="mt-0.5 size-5 shrink-0 text-warning"
+              />
+              <span>{{ need.message }}</span>
+            </li>
+          </ul>
+          <div
+            v-if="!presetReason"
+            class="flex flex-col gap-2"
+          >
+            <span class="text-[15px] font-semibold">Reason</span>
+            <UiChipGroup
+              v-model="reason"
+              :options="reasonOptions"
+              look="tile"
+              :columns="1"
+              label="Reason"
+            />
+          </div>
+          <p
+            v-else
+            class="text-[15px] text-muted"
+          >
+            Reason: <strong class="text-ink">{{ presetReason }}</strong>
+          </p>
+        </div>
+
+        <div class="flex flex-col gap-3">
+          <div
+            class="flex justify-center gap-3"
+            role="img"
+            :aria-label="`${pin.length} of 4 digits entered`"
+          >
+            <span
+              v-for="i in 4"
+              :key="i"
+              class="size-5 rounded-full border-2 border-secondary-500"
+              :class="i <= pin.length ? 'bg-secondary-500' : 'bg-default'"
+            />
+          </div>
+          <p
+            class="min-h-10 text-center text-sm"
+            :class="isError ? 'font-semibold text-error' : 'text-muted'"
+            role="status"
+          >
+            {{ prompt }}
+          </p>
+          <div
+            class="grid grid-cols-3 gap-2"
+            :class="ready ? '' : 'opacity-40'"
+          >
+            <UButton
+              v-for="key in keys"
+              :key="key"
+              :aria-label="key === '⌫' ? 'Delete' : key === 'C' ? 'Clear' : key"
+              :disabled="!ready"
+              color="neutral"
+              variant="outline"
+              class="h-16 justify-center bg-default font-display text-2xl font-bold"
+              @click="press(key)"
+            >
+              <UIcon
+                v-if="key === '⌫'"
+                name="i-lucide-delete"
+                class="size-7"
+              />
+              <span v-else>{{ key }}</span>
+            </UButton>
+          </div>
+          <UProgress
+            v-if="busy"
+            animation="carousel"
+            size="xs"
+          />
+        </div>
+      </div>
+    </template>
+    <template #footer>
+      <div class="flex w-full justify-between gap-2">
+        <span class="text-sm text-muted">Logged with the Owner’s name and the reason. 3 wrong PINs lock the pad for 5 minutes.</span>
+        <UButton
+          label="Cancel"
+          color="neutral"
+          variant="outline"
+          @click="cancel"
+        />
+      </div>
+    </template>
+  </UModal>
+</template>

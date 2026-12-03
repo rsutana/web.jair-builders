@@ -1,0 +1,55 @@
+# CLAUDE.md — web.jair-builders (Nuxt 4 + Nuxt UI v4)
+
+Stack: **Nuxt 4 (SPA, `ssr: false`), Vue 3, TypeScript strict, Nuxt UI v4 (Tailwind v4), Pinia, VueUse, Vitest.**
+Consumes the Laravel API at `runtimeConfig.public.apiBase` (`NUXT_PUBLIC_API_BASE`, default `http://localhost:8080`) under `/api/v1`.
+Design source and phases: see `../CLAUDE.md`. Load the `nuxt-ui` skill before UI work.
+
+## Core rule: the server decides
+
+- **Never compute what the server owns**: totals, VAT, wholesale price, stock availability, which overrides need the Owner PIN. Show what the API returns (`POST /pos/quote` etc.); local math is only for live previews and is replaced by the server answer.
+- **Permissions**: hide what the user can't do with `auth.can('…')` (from `GET /me`), but rely on the API to enforce it. Clerk never sees cost — the API omits it; render "Restricted" via the `Gated` pattern, never a blank.
+
+## API access
+
+- Only through `useApi()` (`app/composables/useApi.ts`): sends credentials + `X-XSRF-TOKEN`, fetches `/sanctum/csrf-cookie` when needed, retries once on 419, sends 401 to `/login`.
+- Every failure is an `ApiError` (`app/utils/api-error.ts`): `.field(name)` for form errors, `.isLocked` / `.retryAfter` for 423, `.requiredAuthorizations` when an Owner PIN is needed.
+- `app/types/api.ts` mirrors the API resources one for one — update it with every resource change. Lists are `Paginated<T>` (`data/links/meta`); action results that create a document are `ActionResult<T>` (`{ data, number }`).
+
+## Auth + routing
+
+- `app/stores/auth.ts` (Pinia): `user`, `isOwner`, `can()`, `landingRoute()` (clerk → `/pos`, owner → `/dashboard`).
+- `app/middleware/auth.global.ts` reads page meta: `public`, `guestOnly`, `permission`. Users with `must_change_password` are sent to `/account/password`.
+- Layouts: `default` (back office: `UDashboardGroup` + steel `UDashboardSidebar`), `counter` (full-screen POS/Sales; pages use `layout: false` + `<NuxtLayout name="counter">`), `auth` (steel side panel).
+- Back-office pages wrap content in `<AppPagePanel title>` (navbar, optional `#toolbar`, `#actions`).
+
+## Look (design canvas "hi-vis workshop")
+
+- Colors (`app/assets/css/main.css` + `app/app.config.ts`): `primary` = hi-vis amber `#F5B700` (ink text, **one primary button per screen**), `secondary`/`info` = steel `#23394A` (navigation, secondary), `success` = go green `#17663F`, `error` = stop red `#B3261E`, `warning` = caution `#8C5A00`, `neutral` = stone. Extra tokens: `text-ink`, `bg-concrete` (page ground), `bg-sand`, `ring-line`.
+- Use semantic classes (`text-muted`, `bg-elevated`, `bg-secondary-500`); ESLint rejects raw palette colors (`bg-steel-500`, `text-gray-500`).
+- Fonts: **Archivo** (`font-display`, headings and big money) + **Inter** body; tabular numbers everywhere.
+- Touch: POS buttons 56px (`size="xl"`, `h-14`), keypad keys 64px, back-office controls 48px, ≥8px gaps. Destructive actions are `color="error"` and confirm first.
+- Formatting helpers (`app/utils/format.ts`): `peso()`, `qty(amount, unit)` (quantities always show their unit), `signedQty()`, `percent()`, `when()`.
+
+## Shared UI
+
+- `UiTouchKeypad` (v-model text buffer; `allow-decimal`, `extra='00'|'±'`; logic in `utils/keypad.ts` `pressKey()`), `UiChipGroup` (pill filters with counts, or `look="tile"` choice grids), `UiStockBadge`, `UiRestricted` (cost for owners, "Restricted" otherwise), `UiStatTile`.
+- `useCatalog()` caches categories + suppliers; `UNITS` lists the sell units. `useStoreSettings()` caches `GET /store` (business details, counter rules).
+- `AppOwnerPinModal`: lists `RequiredAuthorization`s, reason chips (or `preset-reason`), 4-dot PIN pad; one PIN posts one `POST /authorizations` per requirement and emits the granted authorizations. `utils/authorizations.ts` `uncovered()` mirrors the server matcher for UX.
+- POS cart lives in `stores/pos.ts`: every change is re-quoted by the server; a change needing the PIN stays `pending` and rolls back on cancel. Sales are posted with an `Idempotency-Key` generated when the pay sheet opens.
+- Print views: `/print/receipt/:id` (80 mm, `?reprint=1`) and `/print/invoice/:id` (A4) open in a new window and call `window.print()`.
+- Detail and edit views open in `USlideover` (`:ui="{ content: 'max-w-xl', body: 'bg-concrete' }"`); confirmations in `UModal`.
+
+## Conventions
+
+- Components: `app/components/{area}/{Name}.vue` → `<{Area}{Name}>` (e.g. `components/app/PagePanel.vue` → `<AppPagePanel>`).
+- Stores in `app/stores/`, composables in `app/composables/`, pure helpers in `app/utils/` (auto-imported).
+- Toasts (`useToast()`) for results, including the new document number.
+
+## Verify before reporting done
+
+```bash
+pnpm lint          # eslint incl. Nuxt UI tailwind rules
+pnpm typecheck     # vue-tsc strict
+pnpm test          # vitest (test/**/*.spec.ts, nuxt environment)
+pnpm build
+```

@@ -1,0 +1,255 @@
+<script setup lang="ts">
+import type { PaymentMethod, Sale } from '~/types/api'
+import type { ApiError } from '~/utils/api-error'
+
+const open = defineModel<boolean>('open', { default: false })
+const emit = defineEmits<{ paid: [sale: Sale] }>()
+
+const pos = usePosStore()
+const api = useApi()
+const method = ref<PaymentMethod>('cash')
+const received = ref('')
+const reference = ref('')
+const idempotencyKey = ref('')
+const posting = ref(false)
+const error = ref<ApiError | null>(null)
+
+const total = computed(() => pos.quote?.total ?? 0)
+const customer = computed(() => pos.customer)
+
+watch(open, (value) => {
+  if (value) {
+    method.value = 'cash'
+    received.value = ''
+    reference.value = ''
+    error.value = null
+    idempotencyKey.value = crypto.randomUUID()
+  }
+})
+watch(method, () => {
+  received.value = ''
+  reference.value = ''
+  error.value = null
+})
+
+const methods = computed(() => [
+  { value: 'cash' as const, label: 'Cash', sub: 'Keypad and change' },
+  { value: 'ewallet' as const, label: 'GCash / Maya', sub: 'Enter reference no.' },
+  { value: 'card' as const, label: 'Card', sub: 'Enter approval code' },
+  {
+    value: 'account' as const,
+    label: 'Charge to account',
+    sub: customer.value?.has_credit ? `Available ${peso(customer.value.available_credit)}` : 'Pick a business customer',
+    disabled: !customer.value?.has_credit || customer.value.available_credit < total.value
+  }
+])
+
+const cash = computed(() => Number.parseFloat(received.value) || 0)
+const change = computed(() => cash.value - total.value)
+const quick = computed(() => {
+  const ceil = (n: number, step: number) => Math.ceil((n + 0.001) / step) * step
+
+  return [...new Set([total.value, ceil(total.value, 100), ceil(total.value, 500), ceil(total.value, 1000)])].slice(0, 4)
+})
+
+const canComplete = computed(() => {
+  switch (method.value) {
+    case 'cash': return cash.value >= total.value
+    case 'ewallet': return reference.value.length >= 6
+    case 'card': return reference.value.length >= 4
+    case 'account': return !!customer.value?.has_credit && customer.value.available_credit >= total.value
+  }
+
+  return false
+})
+const completeLabel = computed(() => {
+  if (canComplete.value) return `Complete sale · ${peso(total.value)}`
+  if (method.value === 'cash') return 'Enter cash received'
+  if (method.value === 'account') return 'Not enough credit'
+
+  return `Enter the ${method.value === 'card' ? 'approval code' : 'reference no.'}`
+})
+
+const keypadBuffer = computed({
+  get: () => method.value === 'cash' ? received.value : reference.value,
+  set: (value: string) => {
+    if (method.value === 'cash') {
+      received.value = value
+    } else {
+      reference.value = value
+    }
+  }
+})
+
+async function complete() {
+  if (!canComplete.value || !pos.customer) {
+    return
+  }
+  posting.value = true
+  error.value = null
+  try {
+    const sale = await api.post<Sale>('/sales', {
+      customer_id: pos.customer.id,
+      lines: pos.payload,
+      payment_method: method.value,
+      amount_received: method.value === 'cash' ? cash.value : null,
+      payment_reference: method.value === 'ewallet' || method.value === 'card' ? reference.value : null,
+      authorization_ids: pos.authorizations.map(auth => auth.id)
+    }, { 'Idempotency-Key': idempotencyKey.value })
+    open.value = false
+    emit('paid', sale)
+  } catch (caught) {
+    error.value = caught as ApiError
+  } finally {
+    posting.value = false
+  }
+}
+</script>
+
+<template>
+  <UModal
+    v-model:open="open"
+    title="Payment"
+    :description="`${customer?.name} · total ${peso(total)}`"
+    :ui="{ content: 'max-w-4xl' }"
+  >
+    <template #body>
+      <div class="grid gap-6 sm:grid-cols-[1fr_300px]">
+        <div class="flex flex-col gap-4">
+          <UiChipGroup
+            v-model="method"
+            :options="methods"
+            look="tile"
+            label="Payment method"
+          />
+
+          <template v-if="method === 'cash'">
+            <div class="grid grid-cols-2 gap-3">
+              <div class="rounded-2xl bg-default p-4 ring-2 ring-secondary-500">
+                <div class="text-sm font-semibold text-muted">
+                  Cash received
+                </div>
+                <div class="font-display text-3xl font-extrabold">
+                  {{ peso(cash) }}
+                </div>
+              </div>
+              <div
+                class="rounded-2xl p-4"
+                :class="received && change < 0 ? 'bg-error-50 text-error-600' : 'bg-success-50 text-success'"
+              >
+                <div class="text-sm font-semibold">
+                  {{ received && change < 0 ? 'Still short' : 'Change to give' }}
+                </div>
+                <div class="font-display text-3xl font-extrabold">
+                  {{ peso(Math.abs(received ? change : 0)) }}
+                </div>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <UButton
+                v-for="(amount, index) in quick"
+                :key="amount"
+                :label="index === 0 ? `Exact ${peso(amount)}` : peso(amount)"
+                color="neutral"
+                variant="outline"
+                size="xl"
+                @click="received = String(amount)"
+              />
+            </div>
+          </template>
+
+          <template v-else-if="method === 'ewallet' || method === 'card'">
+            <div class="rounded-2xl bg-default p-4 ring-2 ring-secondary-500">
+              <div class="text-sm font-semibold text-muted">
+                {{ method === 'card' ? 'Approval code' : 'Reference no.' }}
+              </div>
+              <div class="font-display text-3xl font-extrabold tracking-widest">
+                {{ reference || '—' }}
+              </div>
+            </div>
+            <p class="text-sm text-muted">
+              {{ method === 'card'
+                ? 'Take the approval code from the card terminal slip (at least 4 digits).'
+                : 'Ask the customer to show the GCash or Maya confirmation and type the last digits of the reference (at least 6).' }}
+            </p>
+          </template>
+
+          <dl
+            v-else
+            class="divide-y divide-default rounded-2xl bg-default px-4 ring ring-line"
+          >
+            <div class="flex justify-between py-3">
+              <dt class="text-muted">
+                Available credit
+              </dt>
+              <dd class="font-semibold">
+                {{ peso(customer?.available_credit) }}
+              </dd>
+            </div>
+            <div class="flex justify-between py-3">
+              <dt class="text-muted">
+                This sale
+              </dt>
+              <dd class="font-semibold">
+                {{ peso(total) }}
+              </dd>
+            </div>
+            <div class="flex justify-between py-3">
+              <dt class="text-muted">
+                Credit left after
+              </dt>
+              <dd class="font-bold">
+                {{ peso((customer?.available_credit ?? 0) - total) }}
+              </dd>
+            </div>
+            <div class="flex justify-between py-3">
+              <dt class="text-muted">
+                Terms
+              </dt>
+              <dd class="font-semibold">
+                {{ customer?.terms_label }}
+              </dd>
+            </div>
+          </dl>
+
+          <UAlert
+            v-if="error"
+            color="error"
+            variant="soft"
+            icon="i-lucide-circle-alert"
+            :title="error.message"
+          />
+        </div>
+
+        <UiTouchKeypad
+          v-if="method !== 'account'"
+          v-model="keypadBuffer"
+          :allow-decimal="method === 'cash'"
+          :decimals="2"
+          :max-length="method === 'cash' ? 9 : 12"
+        />
+      </div>
+    </template>
+    <template #footer>
+      <div class="flex w-full gap-2">
+        <UButton
+          label="Back to cart"
+          color="neutral"
+          variant="outline"
+          size="xl"
+          @click="open = false"
+        />
+        <UButton
+          :label="completeLabel"
+          color="primary"
+          size="xl"
+          block
+          class="h-14 flex-1 text-lg"
+          :disabled="!canComplete"
+          :loading="posting"
+          @click="complete"
+        />
+      </div>
+    </template>
+  </UModal>
+</template>

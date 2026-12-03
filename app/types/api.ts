@@ -1,0 +1,432 @@
+/**
+ * Mirrors the Laravel API resources (api.jair-builders/app/Http/Resources) one for one.
+ * Money arrives as numbers in pesos; quantities as numbers with a `unit`.
+ */
+
+export type UserRole = 'owner' | 'clerk'
+
+export type Permission
+  = | 'use-pos' | 'view-own-sales' | 'create-returns' | 'quick-add-customers'
+    | 'view-all-sales' | 'view-cost' | 'manage-products' | 'manage-stock' | 'manage-purchasing'
+    | 'manage-customers' | 'view-reports' | 'manage-users' | 'manage-settings' | 'authorize-overrides'
+
+export interface User {
+  id: number
+  name: string
+  initials: string
+  username: string
+  email: string | null
+  role: UserRole
+  role_label: string
+  is_active: boolean
+  has_pin: boolean
+  must_change_password: boolean
+  last_login_at: string | null
+  permissions?: Permission[]
+}
+
+export type AuthorizationAction
+  = | 'discount_over_limit' | 'below_min_price' | 'over_stock' | 'void' | 'refund' | 'late_return'
+
+export interface AuthorizationContext {
+  product_id?: number
+  sale_id?: number
+  discount_pct?: number
+  qty?: number
+  amount?: number
+}
+
+export interface RequiredAuthorization {
+  action: AuthorizationAction
+  action_label: string
+  message: string
+  context: AuthorizationContext
+  amount: number | null
+}
+
+export interface OwnerAuthorization {
+  id: number
+  number: string
+  action: AuthorizationAction
+  action_label: string
+  reason: string
+  context: AuthorizationContext | null
+  amount: number | null
+  authorized_by?: { id: number, name: string }
+  requested_by?: { id: number, name: string }
+  expires_at: string
+  used_at: string | null
+  created_at: string | null
+}
+
+export interface Paginated<T> {
+  data: T[]
+  links: { first: string | null, last: string | null, prev: string | null, next: string | null }
+  meta: { current_page: number, last_page: number, per_page: number, total: number, from: number | null, to: number | null }
+}
+
+/** Action endpoints that create a document answer `{ data, number }`. */
+export interface ActionResult<T> {
+  data: T
+  number: string
+}
+
+export type Unit = 'piece' | 'bag' | 'box' | 'can' | 'kilo' | 'length' | 'meter' | 'roll' | 'sheet'
+export type StockStatus = 'in_stock' | 'low' | 'out' | 'new'
+
+export interface Category {
+  id: number
+  name: string
+  slug: string
+}
+
+export interface Supplier {
+  id: number
+  name: string
+  contact_person: string | null
+  phone: string | null
+  email: string | null
+  address: string | null
+  is_active: boolean
+}
+
+export interface PriceChange {
+  id: number
+  number: string
+  old_price: number | null
+  new_price: number
+  old_min_price: number | null
+  new_min_price: number | null
+  user?: { id: number, name: string }
+  created_at: string | null
+}
+
+export interface Product {
+  id: number
+  sku: string
+  name: string
+  category?: Category
+  category_id: number
+  preferred_supplier?: { id: number, name: string } | null
+  preferred_supplier_id: number | null
+  unit: Unit
+  barcode: string | null
+  price: number
+  wholesale_price: number | null
+  wholesale_min_qty: number | null
+  min_price: number
+  reorder_level: number
+  max_stock: number
+  qty_on_hand: number
+  qty_reserved: number
+  qty_available: number
+  qty_damaged: number
+  is_decimal_qty: boolean
+  is_active: boolean
+  stock_status: StockStatus
+  has_cost: boolean
+  /** Owner-only fields: absent for clerks. */
+  average_cost?: number | null
+  gross_profit?: number | null
+  margin_pct?: number | null
+  markup_pct?: number | null
+  stock_value?: number
+  damaged_value?: number
+  price_history?: PriceChange[]
+}
+
+export interface ProductListMeta {
+  counts: { all: number, low: number, out: number, nocost: number, damaged: number }
+  stock_value: number | null
+}
+
+export type AdjustmentMode = 'count' | 'delta'
+export type AdjustmentReason = 'damaged' | 'expired' | 'theft_or_loss' | 'count_correction' | 'found_stock' | 'opening_balance'
+
+export interface StockAdjustment {
+  id: number
+  number: string
+  mode: AdjustmentMode
+  reason: AdjustmentReason
+  reason_label: string
+  counted_qty: number | null
+  qty_before: number
+  qty_change: number
+  qty_after: number
+  note: string | null
+  product?: Product
+  created_at: string | null
+}
+
+export interface StockMovement {
+  id: number
+  type: string
+  type_label: string
+  bucket: 'sellable' | 'damaged'
+  qty_change: number
+  balance_after: number
+  reference_number: string | null
+  note: string | null
+  product?: { id: number, sku: string, name: string, unit: Unit }
+  user?: { id: number, name: string } | null
+  created_at: string | null
+}
+
+export interface ImportResult {
+  imported: number
+  skipped: string[]
+  errors: { row: number, sku: string | null, messages: string[] }[]
+}
+
+export type CustomerStatus = 'system' | 'on_hold' | 'overdue' | 'good_standing' | 'no_credit'
+
+export interface Customer {
+  id: number
+  name: string
+  type: 'system' | 'business' | 'individual'
+  type_label: string
+  phone: string | null
+  terms_days: number
+  terms_label: string
+  is_system: boolean
+  has_credit: boolean
+  available_credit: number
+  status: CustomerStatus
+  /** Owner-only */
+  tin?: string | null
+  contact_person?: string | null
+  address?: string | null
+  credit_limit?: number
+  balance?: number
+  overdue?: number
+  is_active?: boolean
+}
+
+export interface CartLineInput {
+  product_id: number
+  qty: number
+  discount_pct: number
+}
+
+export interface QuoteLine {
+  product_id: number
+  sku: string
+  name: string
+  unit: Unit
+  qty: number
+  qty_available: number
+  regular_price: number
+  unit_price: number
+  gross: number
+  discount_pct: number
+  discount_amount: number
+  line_total: number
+  is_wholesale: boolean
+  wholesale_min_qty: number | null
+  is_over_stock: boolean
+  is_below_min_price: boolean
+}
+
+export interface SaleQuote {
+  customer: Customer
+  lines: QuoteLine[]
+  subtotal: number
+  discount_total: number
+  net_of_discount: number
+  vat_rate: number
+  is_vat_inclusive: boolean
+  vat_total: number
+  total: number
+  required_authorizations: RequiredAuthorization[]
+  needs_pin: boolean
+  blocked: string[]
+}
+
+export type PaymentMethod = 'cash' | 'ewallet' | 'card' | 'account'
+export type RefundMethod = 'cash' | 'original' | 'credit'
+export type SaleDisplayStatus = 'paid' | 'on_account' | 'partly_returned' | 'returned' | 'voided'
+
+export interface SaleLine {
+  id: number
+  product_id: number
+  sku: string
+  name: string
+  unit: Unit
+  is_decimal_qty: boolean
+  qty: number
+  qty_returned: number
+  qty_returnable: number
+  regular_price: number
+  unit_price: number
+  discount_pct: number
+  discount_amount: number
+  line_total: number
+  is_over_stock: boolean
+  is_below_min_price: boolean
+  qty_on_hand_after: number
+}
+
+export interface SaleReturn {
+  id: number
+  number: string
+  sale_id: number
+  sale_number?: string
+  reason: string
+  refund_method: RefundMethod
+  refund_method_label: string
+  refund_total: number
+  user?: { id: number, name: string }
+  lines?: { sale_line_id: number, name: string, unit: Unit, qty_good: number, qty_damaged: number, amount: number }[]
+  authorized_by?: string | null
+  created_at: string | null
+}
+
+export interface Sale {
+  id: number
+  number: string
+  status: 'completed' | 'voided'
+  display_status: SaleDisplayStatus
+  customer?: { id: number, name: string, is_system: boolean }
+  cashier?: { id: number, name: string }
+  payment_method: PaymentMethod
+  payment_method_label: string
+  payment_reference: string | null
+  subtotal: number
+  discount_total: number
+  vat_total: number
+  total: number
+  amount_received: number | null
+  change_due: number | null
+  balance_due: number
+  due_date: string | null
+  returned_total: number
+  void_number: string | null
+  void_reason: string | null
+  voided_at: string | null
+  voided_by?: string | null
+  lines?: SaleLine[]
+  returns?: SaleReturn[]
+  can_void: boolean
+  can_return: boolean
+  created_at: string | null
+}
+
+export interface HeldSale {
+  id: number
+  number: string
+  customer?: Customer
+  user?: { id: number, name: string }
+  lines?: { product_id: number, qty: number, discount_pct: number, product: Product }[]
+  estimated_total?: number
+  released_at: string | null
+  created_at: string | null
+}
+
+export interface ReturnPreview {
+  refund_total: number
+  items: number
+  required_authorizations: RequiredAuthorization[]
+  needs_pin: boolean
+}
+
+export interface StoreSettings {
+  business_name: string
+  business_tagline: string | null
+  tin: string | null
+  address: string | null
+  receipt_footer: string | null
+  is_vat_registered: boolean
+  is_vat_inclusive: boolean
+  vat_rate: number
+  clerk_discount_limit: number
+  negative_stock_policy: 'override' | 'block'
+  return_window_days: number
+  is_pin_required_discount: boolean
+  is_pin_required_below_min_price: boolean
+  is_pin_required_over_stock: boolean
+  is_pin_required_void: boolean
+  is_pin_required_refund: boolean
+  is_pin_required_late_return: boolean
+}
+
+export type PurchaseOrderStatus = 'draft' | 'ordered' | 'partially_received' | 'received' | 'cancelled'
+
+export interface PurchaseOrderLine {
+  id: number
+  product_id: number
+  sku: string
+  name: string
+  unit: Unit
+  is_decimal_qty: boolean
+  qty_ordered: number
+  unit_cost: number
+  qty_received: number
+  qty_damaged: number
+  qty_outstanding: number
+  qty_on_hand: number
+  average_cost: number | null
+}
+
+export interface GoodsReceipt {
+  id: number
+  number: string
+  purchase_order_id: number | null
+  purchase_order_number?: string | null
+  supplier?: { id: number, name: string }
+  delivery_receipt_no: string
+  supplier_invoice_no: string | null
+  freight: number
+  total_value: number
+  damaged_value: number
+  received_by?: string
+  lines?: { product_id: number, name: string, unit: Unit, qty_good: number, qty_damaged: number, unit_cost: number, freight_share: number, avg_cost_before: number | null, avg_cost_after: number }[]
+  created_at: string | null
+}
+
+export interface PurchaseOrder {
+  id: number
+  number: string
+  status: PurchaseOrderStatus
+  status_label: string
+  supplier?: { id: number, name: string }
+  ordered_at: string | null
+  due_date: string | null
+  notes: string | null
+  total: number
+  line_count?: number
+  received_pct: number | null
+  lines?: PurchaseOrderLine[]
+  receipts?: GoodsReceipt[]
+  created_by?: string
+  created_at: string | null
+}
+
+export interface ReorderSuggestion {
+  product: Product
+  available: number
+  on_order: number
+  suggested: number
+}
+
+export interface ReceiptPreviewLine {
+  product_id: number
+  name: string
+  unit: Unit
+  purchase_order_line_id: number | null
+  qty_good: number
+  qty_damaged: number
+  unit_cost: number
+  freight_share: number
+  qty_on_hand_before: number
+  qty_on_hand_after: number
+  avg_cost_before: number | null
+  avg_cost_after: number
+  outstanding_after: number | null
+}
+
+export interface ReceiptPreview {
+  freight: number
+  total_value: number
+  damaged_value: number
+  lines: ReceiptPreviewLine[]
+}

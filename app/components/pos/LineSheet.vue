@@ -1,0 +1,122 @@
+<script setup lang="ts">
+import type { Product } from '~/types/api'
+
+const props = defineProps<{ product: Product | null, currentQty: number, discountPct: number, isNew: boolean }>()
+const open = defineModel<boolean>('open', { default: false })
+const emit = defineEmits<{ commit: [qty: number, discountPct: number], remove: [] }>()
+
+const auth = useAuthStore()
+const { settings } = useStoreSettings()
+const toast = useToast()
+const buffer = ref('')
+const discount = ref(0)
+
+watch(open, (value) => {
+  if (value) {
+    buffer.value = props.isNew ? '' : qtyNumber(props.currentQty)
+    discount.value = props.discountPct
+  }
+})
+
+const limit = computed(() => settings.value?.clerk_discount_limit ?? 5)
+const discountOptions = [0, 2, 5, 10, 15].map(value => ({ value, label: value ? `${value}%` : 'None' }))
+const value = computed(() => Number.parseFloat(buffer.value) || 0)
+const overStock = computed(() => props.product ? value.value > props.product.qty_available : false)
+
+function commit() {
+  if (value.value <= 0) {
+    toast.add({ title: 'Enter a quantity greater than 0.', color: 'warning' })
+
+    return
+  }
+  emit('commit', value.value, discount.value)
+  open.value = false
+}
+</script>
+
+<template>
+  <UModal
+    v-model:open="open"
+    :title="product?.name"
+    :description="product ? `${peso(product.price)} per ${product.unit} · ${qty(product.qty_available, product.unit)} available` : ''"
+    :ui="{ content: 'max-w-3xl' }"
+  >
+    <template #body>
+      <div
+        v-if="product"
+        class="grid gap-6 sm:grid-cols-[1fr_300px]"
+      >
+        <div class="flex flex-col gap-4">
+          <div class="rounded-2xl bg-default p-4 ring-2 ring-secondary-500">
+            <div class="text-sm font-semibold text-muted">
+              Quantity
+            </div>
+            <div class="font-display text-4xl font-extrabold">
+              {{ buffer || '0' }} <span class="text-2xl text-muted">{{ product.unit }}</span>
+            </div>
+          </div>
+          <UAlert
+            v-if="overStock"
+            color="warning"
+            variant="soft"
+            icon="i-lucide-triangle-alert"
+            :title="`Only ${qty(product.qty_available, product.unit)} in stock.`"
+            :description="auth.isOwner ? 'You can override; it will be logged.' : 'Selling it needs the Owner PIN.'"
+          />
+          <UAlert
+            v-if="product.wholesale_price && product.wholesale_min_qty"
+            color="success"
+            variant="soft"
+            icon="i-lucide-tags"
+            :title="`Wholesale ${peso(product.wholesale_price)} from ${qty(product.wholesale_min_qty, product.unit)}`"
+          />
+          <div class="flex flex-col gap-2">
+            <span class="text-[15px] font-semibold">Discount on this line</span>
+            <UiChipGroup
+              v-model="discount"
+              :options="discountOptions"
+              label="Discount"
+            />
+            <p class="text-sm text-muted">
+              {{ auth.isOwner ? 'Owner: any discount, logged with the sale.' : `Up to ${limit}% you can give yourself. More needs the Owner PIN.` }}
+            </p>
+          </div>
+        </div>
+        <UiTouchKeypad
+          v-model="buffer"
+          :allow-decimal="product.is_decimal_qty"
+          :decimals="product.is_decimal_qty ? 2 : 0"
+          :max-length="7"
+        />
+      </div>
+    </template>
+    <template #footer>
+      <div class="flex w-full gap-2">
+        <UButton
+          v-if="!isNew"
+          label="Remove line"
+          icon="i-lucide-trash-2"
+          color="error"
+          variant="outline"
+          size="xl"
+          @click="emit('remove'); open = false"
+        />
+        <UButton
+          label="Cancel"
+          color="neutral"
+          variant="outline"
+          size="xl"
+          class="ms-auto"
+          @click="open = false"
+        />
+        <UButton
+          :label="isNew ? 'Add to cart' : 'Update line'"
+          color="primary"
+          size="xl"
+          class="min-w-48"
+          @click="commit"
+        />
+      </div>
+    </template>
+  </UModal>
+</template>

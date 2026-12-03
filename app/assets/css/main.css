@@ -1,0 +1,93 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+/*
+ * Jair Builders "hi-vis workshop" look (design canvas Main artboard):
+ * concrete ground, steel navigation, hi-vis amber only for the one primary action per screen.
+ */
+@theme static {
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-display: 'Archivo', 'Inter', sans-serif;
+
+  --color-ink: #1B1D20;
+  --color-concrete: #F3F1EC;
+  --color-sand: #F7F5F1;
+  --color-line: #DDD8CE;
+
+  --color-hivis-50: #FFF9E6;
+  --color-hivis-100: #FFF4D6;
+  --color-hivis-200: #FDE7A6;
+  --color-hivis-300: #F5D466;
+  --color-hivis-400: #F7C433;
+  --color-hivis-500: #F5B700;
+  --color-hivis-600: #C79500;
+  --color-hivis-700: #9C7400;
+  --color-hivis-800: #6B4E00;
+  --color-hivis-900: #4D3800;
+  --color-hivis-950: #2E2100;
+
+  --color-steel-50: #F3F6F8;
+  --color-steel-100: #E8EEF2;
+  --color-steel-200: #C9D4DD;
+  --color-steel-300: #9FB2C1;
+  --color-steel-400: #4E6A80;
+  --color-steel-500: #23394A;
+  --color-steel-600: #1F3343;
+  --color-steel-700: #2E4859;
+  --color-steel-800: #10202C;
+  --color-steel-900: #0B1620;
+  --color-steel-950: #060D13;
+
+  --color-go-50: #E6F2EC;
+  --color-go-100: #CDE6D9;
+  --color-go-200: #9FCDB4;
+  --color-go-300: #6BB08C;
+  --color-go-400: #2F8A5C;
+  --color-go-500: #17663F;
+  --color-go-600: #135635;
+  --color-go-700: #0F452A;
+  --color-go-800: #0B3520;
+  --color-go-900: #072515;
+  --color-go-950: #04150C;
+
+  --color-stop-50: #FDECEA;
+  --color-stop-100: #F9D6D2;
+  --color-stop-200: #E3B4AF;
+  --color-stop-300: #D88A83;
+  --color-stop-400: #C9534A;
+  --color-stop-500: #B3261E;
+  --color-stop-600: #8C1D18;
+  --color-stop-700: #701712;
+  --color-stop-800: #54110E;
+  --color-stop-900: #380B09;
+  --color-stop-950: #1C0604;
+
+  --color-caution-50: #FFF4D6;
+  --color-caution-100: #FDE9B5;
+  --color-caution-200: #F8D57D;
+  --color-caution-300: #E5B54A;
+  --color-caution-400: #B98420;
+  --color-caution-500: #8C5A00;
+  --color-caution-600: #6B4E00;
+  --color-caution-700: #573F00;
+  --color-caution-800: #423000;
+  --color-caution-900: #2E2100;
+  --color-caution-950: #1A1300;
+}
+
+:root {
+  --ui-radius: 0.5rem;
+  --ui-text: var(--color-ink);
+  --ui-text-highlighted: var(--color-ink);
+  --ui-border: var(--color-line);
+  --ui-bg-muted: var(--color-sand);
+}
+
+body {
+  background-color: var(--color-concrete);
+  font-variant-numeric: tabular-nums;
+}
+
+.font-display {
+  letter-spacing: -0.01em;
+}

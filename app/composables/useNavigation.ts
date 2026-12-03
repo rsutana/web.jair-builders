@@ -1,0 +1,42 @@
+import type { NavigationMenuItem } from '@nuxt/ui'
+import type { Permission } from '~/types/api'
+
+interface NavEntry {
+  label: string
+  icon: string
+  to: string
+  permission: Permission
+  badgeKey?: 'stock' | 'purchasing'
+}
+
+const entries: NavEntry[] = [
+  { label: 'Dashboard', icon: 'i-lucide-layout-dashboard', to: '/dashboard', permission: 'view-reports' },
+  { label: 'Sales & returns', icon: 'i-lucide-shopping-cart', to: '/sales', permission: 'view-own-sales' },
+  { label: 'Products', icon: 'i-lucide-package', to: '/products', permission: 'manage-products' },
+  { label: 'Stock', icon: 'i-lucide-chart-column', to: '/stock', permission: 'manage-stock', badgeKey: 'stock' },
+  { label: 'Purchasing', icon: 'i-lucide-truck', to: '/purchasing', permission: 'manage-purchasing', badgeKey: 'purchasing' },
+  { label: 'Customers', icon: 'i-lucide-users', to: '/customers', permission: 'manage-customers' },
+  { label: 'Reports', icon: 'i-lucide-chart-no-axes-column', to: '/reports', permission: 'view-reports' },
+  { label: 'Users & settings', icon: 'i-lucide-shield', to: '/admin', permission: 'manage-settings' }
+]
+
+/** Badge counts shown beside Stock and Purchasing; filled by the dashboard summary. */
+export const useNavBadges = () => useState<{ stock: number, purchasing: number }>('nav-badges', () => ({ stock: 0, purchasing: 0 }))
+
+export function useNavigation() {
+  const auth = useAuthStore()
+  const badges = useNavBadges()
+
+  const items = computed<NavigationMenuItem[]>(() => entries
+    .filter(entry => auth.can(entry.permission))
+    .map(entry => ({
+      label: entry.label,
+      icon: entry.icon,
+      to: entry.to,
+      badge: entry.badgeKey && badges.value[entry.badgeKey] ? String(badges.value[entry.badgeKey]) : undefined
+    })))
+
+  const current = computed(() => entries.find(entry => useRoute().path.startsWith(entry.to))?.label ?? '')
+
+  return { items, current }
+}

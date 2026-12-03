@@ -1,0 +1,259 @@
+<script setup lang="ts">
+import type { Product, Unit } from '~/types/api'
+import type { ApiError } from '~/utils/api-error'
+
+const emit = defineEmits<{ created: [product: Product], cancel: [] }>()
+
+const api = useApi()
+const toast = useToast()
+const { categories, suppliers } = useCatalog()
+
+const form = reactive({
+  sku: '', name: '', category_id: undefined as number | undefined, preferred_supplier_id: undefined as number | undefined,
+  unit: 'piece' as Unit, price: '', average_cost: '', min_price: '', reorder_level: '', max_stock: '', barcode: '',
+  is_decimal_qty: false, opening_qty: ''
+})
+const saving = ref(false)
+const error = ref<ApiError | null>(null)
+
+const categoryItems = computed(() => categories.value.map(c => ({ label: c.name, value: c.id })))
+const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, value: s.id })))
+const unitItems = UNITS.map(unit => ({ label: unit, value: unit }))
+
+const live = computed(() => {
+  const price = Number.parseFloat(form.price)
+  const cost = Number.parseFloat(form.average_cost)
+  const ok = price > 0 && cost > 0
+  const profit = ok ? price - cost : 0
+
+  return {
+    rows: [
+      { label: 'Profit / unit', value: ok ? peso(profit) : '—' },
+      { label: 'Margin', value: ok ? percent(profit / price * 100) : '—' },
+      { label: 'Markup', value: ok ? percent(profit / cost * 100) : '—' }
+    ],
+    bad: ok && profit < 0,
+    note: !ok
+      ? 'Enter cost and selling price to see profit, margin and markup.'
+      : profit < 0
+        ? 'Selling price is below cost: every sale would lose money.'
+        : 'Cost is a starting estimate. The first goods receipt replaces it with the actual average cost.'
+  }
+})
+
+function numberOrNull(value: string): number | null {
+  return value === '' ? null : Number.parseFloat(value)
+}
+
+async function save() {
+  saving.value = true
+  error.value = null
+  try {
+    const product = await api.post<Product>('/products', {
+      ...form,
+      price: numberOrNull(form.price),
+      average_cost: numberOrNull(form.average_cost),
+      min_price: numberOrNull(form.min_price),
+      reorder_level: numberOrNull(form.reorder_level),
+      max_stock: numberOrNull(form.max_stock),
+      opening_qty: numberOrNull(form.opening_qty),
+      barcode: form.barcode || null
+    })
+    toast.add({ title: `${product.sku} created`, description: product.qty_on_hand ? 'Opening stock posted.' : 'Add opening stock from Stock → Adjust.', color: 'success', icon: 'i-lucide-check' })
+    emit('created', product)
+  } catch (caught) {
+    error.value = caught as ApiError
+    toast.add({ title: 'Fix the highlighted fields', description: error.value.message, color: 'error', icon: 'i-lucide-circle-alert' })
+  } finally {
+    saving.value = false
+  }
+}
+</script>
+
+<template>
+  <form
+    class="flex flex-col gap-4"
+    novalidate
+    @submit.prevent="save"
+  >
+    <div class="grid grid-cols-2 gap-3">
+      <UFormField
+        label="SKU"
+        required
+        help="Letters, numbers and dashes."
+        :error="error?.field('sku')"
+      >
+        <UInput
+          v-model="form.sku"
+          class="w-full uppercase"
+          autofocus
+        />
+      </UFormField>
+      <UFormField
+        label="Barcode"
+        hint="optional"
+        :error="error?.field('barcode')"
+      >
+        <UInput
+          v-model="form.barcode"
+          class="w-full"
+        />
+      </UFormField>
+    </div>
+    <UFormField
+      label="Name"
+      required
+      :error="error?.field('name')"
+    >
+      <UInput
+        v-model="form.name"
+        class="w-full"
+      />
+    </UFormField>
+    <div class="grid grid-cols-2 gap-3">
+      <UFormField
+        label="Category"
+        required
+        :error="error?.field('category_id')"
+      >
+        <USelect
+          v-model="form.category_id"
+          :items="categoryItems"
+          placeholder="Pick a category"
+          class="w-full"
+        />
+      </UFormField>
+      <UFormField
+        label="Sold by"
+        required
+        :error="error?.field('unit')"
+      >
+        <USelect
+          v-model="form.unit"
+          :items="unitItems"
+          class="w-full"
+        />
+      </UFormField>
+    </div>
+    <UCheckbox
+      v-model="form.is_decimal_qty"
+      label="Sold in fractions (wire per meter, nails per kilo)"
+    />
+    <div class="grid grid-cols-3 gap-3">
+      <UFormField
+        label="Selling price"
+        required
+        :error="error?.field('price')"
+      >
+        <UInput
+          v-model="form.price"
+          inputmode="decimal"
+          class="w-full"
+        />
+      </UFormField>
+      <UFormField
+        label="Cost estimate"
+        :error="error?.field('average_cost')"
+      >
+        <UInput
+          v-model="form.average_cost"
+          inputmode="decimal"
+          class="w-full"
+        />
+      </UFormField>
+      <UFormField
+        label="Minimum price"
+        :error="error?.field('min_price')"
+      >
+        <UInput
+          v-model="form.min_price"
+          inputmode="decimal"
+          class="w-full"
+          placeholder="= price"
+        />
+      </UFormField>
+    </div>
+    <div class="flex flex-col gap-2 rounded-xl bg-sand p-3">
+      <div class="grid grid-cols-3 gap-2">
+        <div
+          v-for="row in live.rows"
+          :key="row.label"
+        >
+          <div class="text-xs font-semibold text-muted">
+            {{ row.label }}
+          </div>
+          <div
+            class="font-display text-lg font-bold"
+            :class="live.bad ? 'text-error' : ''"
+          >
+            {{ row.value }}
+          </div>
+        </div>
+      </div>
+      <p
+        class="text-sm"
+        :class="live.bad ? 'text-error' : 'text-muted'"
+      >
+        {{ live.note }}
+      </p>
+    </div>
+    <div class="grid grid-cols-3 gap-3">
+      <UFormField
+        label="Reorder at"
+        :error="error?.field('reorder_level')"
+      >
+        <UInput
+          v-model="form.reorder_level"
+          inputmode="decimal"
+          class="w-full"
+        />
+      </UFormField>
+      <UFormField
+        label="Max stock"
+        :error="error?.field('max_stock')"
+      >
+        <UInput
+          v-model="form.max_stock"
+          inputmode="decimal"
+          class="w-full"
+        />
+      </UFormField>
+      <UFormField
+        label="Opening stock"
+        :error="error?.field('opening_qty')"
+      >
+        <UInput
+          v-model="form.opening_qty"
+          inputmode="decimal"
+          class="w-full"
+        />
+      </UFormField>
+    </div>
+    <UFormField
+      v-if="supplierItems.length"
+      label="Usual supplier"
+      hint="optional"
+    >
+      <USelect
+        v-model="form.preferred_supplier_id"
+        :items="supplierItems"
+        placeholder="None"
+        class="w-full"
+      />
+    </UFormField>
+    <div class="flex justify-end gap-2">
+      <UButton
+        label="Cancel"
+        color="neutral"
+        variant="outline"
+        @click="emit('cancel')"
+      />
+      <UButton
+        type="submit"
+        label="Create product"
+        color="primary"
+        :loading="saving"
+      />
+    </div>
+  </form>
+</template>
