@@ -8,10 +8,9 @@ const api = useApi()
 const auth = useAuthStore()
 const quantities = reactive<Record<number, { good: number, damaged: number }>>({})
 const reason = ref<string | null>(null)
-const { options, find } = useLookups()
+const { options, find, tiles } = useLookups()
 const isChargeSale = computed(() => find('payment-methods', props.sale.payment_method)?.behavior === 'account')
-const methods = computed(() => options('refund-methods', row => row.behavior !== 'credit' || isChargeSale.value)
-  .map(row => ({ value: row.code, label: row.name })))
+const methods = computed(() => tiles('refund-methods', row => row.behavior !== 'credit' || isChargeSale.value))
 const method = ref<RefundMethod>(options('refund-methods', row => row.behavior === (isChargeSale.value ? 'credit' : 'cash'))[0]?.code ?? 'cash')
 const preview = ref<ReturnPreview | null>(null)
 const pinOpen = ref(false)
@@ -24,7 +23,12 @@ for (const line of returnable.value) {
   quantities[line.id] = { good: 0, damaged: 0 }
 }
 
-const reasons = ['Over-ordered', 'Wrong item', 'Defective', 'Damaged on handling'].map(label => ({ value: label, label }))
+const reasons = [
+  { value: 'Over-ordered', label: 'Over-ordered', sub: 'Bought more than needed', icon: 'i-lucide-package-plus', tone: 'secondary' as const },
+  { value: 'Wrong item', label: 'Wrong item', sub: 'Not the size or kind they wanted', icon: 'i-lucide-shuffle', tone: 'warning' as const },
+  { value: 'Defective', label: 'Defective', sub: 'Doesn’t work out of the box', icon: 'i-lucide-wrench', tone: 'error' as const },
+  { value: 'Damaged on handling', label: 'Damaged on handling', sub: 'Broke on the way or in the store', icon: 'i-lucide-package-x', tone: 'error' as const }
+]
 
 const lines = computed(() => Object.entries(quantities)
   .filter(([, q]) => q.good + q.damaged > 0)

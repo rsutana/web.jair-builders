@@ -37,14 +37,13 @@ watch(method, () => {
 const methods = computed(() => posMethods.value.map((row) => {
   if (row.behavior === 'account') {
     return {
-      value: row.code,
-      label: row.name,
+      ...toTile(row),
       sub: customer.value?.has_credit ? `Available ${peso(customer.value.available_credit)}` : 'Pick a business customer',
       disabled: !customer.value?.has_credit || customer.value.available_credit < total.value
     }
   }
 
-  return { value: row.code, label: row.name, sub: row.behavior === 'cash' ? 'Keypad and change' : `Enter ${(row.reference_label ?? 'reference no.').toLowerCase()}` }
+  return { ...toTile(row), sub: row.behavior === 'cash' ? 'Keypad and change' : `Enter ${(row.reference_label ?? 'reference no.').toLowerCase()}` }
 }))
 
 const minReference = computed(() => Math.max(1, selected.value?.min_reference_length ?? 1))

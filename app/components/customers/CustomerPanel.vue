@@ -29,7 +29,7 @@ const tiles = computed(() => [
 
 const { options } = useLookups()
 const methodRows = computed(() => options('payment-methods', row => row.is_account_payment))
-const methods = computed(() => methodRows.value.map(row => ({ value: row.code, label: row.name })))
+const methods = computed(() => methodRows.value.map(row => ({ ...toTile(row), sub: row.reference_label ?? undefined })))
 const methodRow = computed(() => methodRows.value.find(row => row.code === method.value))
 const termOptions = [7, 15, 30, 60].map(days => ({ value: days, label: `Net ${days}` }))
 const value = computed(() => Number.parseFloat(amount.value) || 0)
@@ -266,9 +266,9 @@ async function saveLimit() {
     </template>
 
     <template v-else>
-      <UFormField
+      <UiField
         label="Credit limit"
-        help="0 makes this customer cash only."
+        info="0 makes this customer cash only."
         :error="error?.field('credit_limit')"
       >
         <UInput
@@ -281,7 +281,7 @@ async function saveLimit() {
             ₱
           </template>
         </UInput>
-      </UFormField>
+      </UiField>
       <div class="flex flex-col gap-2">
         <span class="text-[15px] font-semibold">Terms</span>
         <UiChipGroup

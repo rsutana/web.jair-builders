@@ -18,7 +18,12 @@ watch(open, (value) => {
   }
 })
 
-const reasons = ['Wrong items rung up', 'Customer cancelled', 'Duplicate sale', 'Payment failed'].map(label => ({ value: label, label }))
+const reasons = [
+  { value: 'Wrong items rung up', label: 'Wrong items rung up', sub: 'Ring it up again correctly', icon: 'i-lucide-scan-line', tone: 'warning' as const },
+  { value: 'Customer cancelled', label: 'Customer cancelled', sub: 'Changed their mind before leaving', icon: 'i-lucide-user-x', tone: 'secondary' as const },
+  { value: 'Duplicate sale', label: 'Duplicate sale', sub: 'Same sale posted twice', icon: 'i-lucide-copy', tone: 'secondary' as const },
+  { value: 'Payment failed', label: 'Payment failed', sub: 'Card or e-wallet didn’t go through', icon: 'i-lucide-credit-card', tone: 'error' as const }
+]
 const { find } = useLookups()
 const needsPin = computed(() => !auth.canApprove && (find('authorization-actions', 'void')?.is_pin_required ?? true))
 const requirement = computed<RequiredAuthorization[]>(() => [{

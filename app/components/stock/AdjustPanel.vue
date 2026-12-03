@@ -14,9 +14,9 @@ const note = ref('')
 const confirming = ref(false)
 const { busy: posting, error, run } = useAction()
 
-const { options } = useLookups()
-const reasons = computed(() => options('adjustment-reasons').map(row => ({ value: row.code as AdjustmentReason, label: row.name })))
-const modes = computed(() => options('adjustment-modes').map(row => ({ value: row.code as AdjustmentMode, label: row.name })))
+const { tiles } = useLookups()
+const reasons = computed(() => tiles('adjustment-reasons'))
+const modes = computed(() => tiles('adjustment-modes'))
 
 watch([mode, buffer, sign, reason], () => {
   confirming.value = false

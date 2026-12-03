@@ -31,8 +31,8 @@ watch(open, (value) => {
 })
 watch(debounced, load)
 
-const { options } = useLookups()
-const types = computed(() => options('customer-types', row => row.code !== 'system').map(row => ({ value: row.code, label: row.name })))
+const { tiles } = useLookups()
+const types = computed(() => tiles('customer-types', row => row.code !== 'system'))
 
 function pick(customer: Customer) {
   emit('pick', customer)

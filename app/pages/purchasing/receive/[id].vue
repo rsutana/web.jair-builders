@@ -156,7 +156,7 @@ const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, 
     />
 
     <template v-if="step === 'count'">
-      <div class="grid gap-3 rounded-2xl bg-default p-4 ring ring-line sm:grid-cols-4">
+      <div class="grid items-end gap-3 rounded-2xl bg-default p-4 ring ring-line sm:grid-cols-4">
         <UFormField
           v-if="isDirect"
           label="Supplier"
@@ -169,16 +169,16 @@ const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, 
             class="w-full"
           />
         </UFormField>
-        <UFormField
+        <UiField
           label="Delivery receipt no."
           required
-          help="Printed on the supplier’s paper."
+          info="Printed on the supplier’s paper."
         >
           <UInput
             v-model="dr"
             class="w-full"
           />
-        </UFormField>
+        </UiField>
         <UFormField
           label="Supplier invoice no."
           hint="optional"
@@ -188,16 +188,16 @@ const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, 
             class="w-full"
           />
         </UFormField>
-        <UFormField
+        <UiField
           label="Freight"
-          help="Spread over accepted goods by value."
+          info="Spread over accepted goods by value."
         >
           <UInput
             v-model="freight"
             inputmode="decimal"
             class="w-full"
           />
-        </UFormField>
+        </UiField>
       </div>
 
       <div

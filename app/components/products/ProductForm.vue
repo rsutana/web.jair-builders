@@ -9,14 +9,16 @@ const { categories, suppliers } = useCatalog()
 
 const form = reactive({
   sku: '', name: '', category_id: undefined as number | undefined, preferred_supplier_id: undefined as number | undefined,
-  unit: 'piece' as Unit, price: '', average_cost: '', min_price: '', reorder_level: '', max_stock: '', barcode: '',
-  is_decimal_qty: false, opening_qty: ''
+  unit: 'piece' as Unit, price: '', average_cost: '', min_price: '', barcode: '', is_decimal_qty: false,
+  reorder_level: undefined as number | undefined, max_stock: undefined as number | undefined, opening_qty: undefined as number | undefined
 })
 const { busy: saving, error, run } = useAction()
 
 const categoryItems = computed(() => categories.value.map(c => ({ label: c.name, value: c.id })))
 const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, value: s.id })))
-const { options } = useLookups()
+const { options, label } = useLookups()
+const unitName = computed(() => label('units', form.unit))
+const qtyStep = computed(() => form.is_decimal_qty ? 0.5 : 1)
 const unitItems = computed(() => options('units').map(unit => ({ label: unit.name, value: unit.code })))
 watch(() => form.unit, (code) => {
   form.is_decimal_qty = options('units').find(unit => unit.code === code)?.allows_decimal ?? form.is_decimal_qty
@@ -53,9 +55,9 @@ async function save() {
     price: numberOrNull(form.price),
     average_cost: numberOrNull(form.average_cost),
     min_price: numberOrNull(form.min_price),
-    reorder_level: numberOrNull(form.reorder_level),
-    max_stock: numberOrNull(form.max_stock),
-    opening_qty: numberOrNull(form.opening_qty),
+    reorder_level: form.reorder_level ?? null,
+    max_stock: form.max_stock ?? null,
+    opening_qty: form.opening_qty ?? null,
     barcode: form.barcode || null
   }))
   if (product) {
@@ -75,11 +77,11 @@ async function save() {
     novalidate
     @submit.prevent="save"
   >
-    <div class="grid grid-cols-2 gap-3">
-      <UFormField
+    <div class="grid grid-cols-2 items-end gap-3">
+      <UiField
         label="SKU"
         required
-        help="Letters, numbers and dashes."
+        info="Letters, numbers and dashes."
         :error="error?.field('sku')"
       >
         <UInput
@@ -87,18 +89,18 @@ async function save() {
           class="w-full uppercase"
           autofocus
         />
-      </UFormField>
-      <UFormField
+      </UiField>
+      <UiField
         label="Barcode"
         hint="optional"
-        help="Scan the maker's barcode, or leave blank to get one."
+        info="Scan the maker's barcode, or leave blank to get one."
         :error="error?.field('barcode')"
       >
         <UInput
           v-model="form.barcode"
           class="w-full"
         />
-      </UFormField>
+      </UiField>
     </div>
     <UFormField
       label="Name"
@@ -110,7 +112,7 @@ async function save() {
         class="w-full"
       />
     </UFormField>
-    <div class="grid grid-cols-2 gap-3">
+    <div class="grid grid-cols-2 items-end gap-3">
       <UFormField
         label="Category"
         required
@@ -139,7 +141,7 @@ async function save() {
       v-model="form.is_decimal_qty"
       label="Sold in fractions (wire per meter, nails per kilo)"
     />
-    <div class="grid grid-cols-3 gap-3">
+    <div class="grid grid-cols-3 items-end gap-3">
       <UFormField
         label="Selling price"
         required
@@ -151,8 +153,9 @@ async function save() {
           class="w-full"
         />
       </UFormField>
-      <UFormField
+      <UiField
         label="Cost estimate"
+        info="Owner only. The first goods receipt replaces it."
         :error="error?.field('average_cost')"
       >
         <UInput
@@ -160,9 +163,10 @@ async function save() {
           inputmode="decimal"
           class="w-full"
         />
-      </UFormField>
-      <UFormField
+      </UiField>
+      <UiField
         label="Minimum price"
+        info="Below this needs the Owner PIN. Blank = selling price."
         :error="error?.field('min_price')"
       >
         <UInput
@@ -171,7 +175,7 @@ async function save() {
           class="w-full"
           placeholder="= price"
         />
-      </UFormField>
+      </UiField>
     </div>
     <div class="flex flex-col gap-2 rounded-xl bg-sand p-3">
       <div class="grid grid-cols-3 gap-2">
@@ -197,37 +201,49 @@ async function save() {
         {{ live.note }}
       </p>
     </div>
-    <div class="grid grid-cols-3 gap-3">
-      <UFormField
-        label="Reorder at"
+    <div class="grid grid-cols-3 items-end gap-3">
+      <UiField
+        :label="`Reorder at (${unitName})`"
+        info="Marked Low and suggested for ordering when available stock drops below this."
         :error="error?.field('reorder_level')"
       >
-        <UInput
+        <UInputNumber
           v-model="form.reorder_level"
-          inputmode="decimal"
+          :min="0"
+          :step="qtyStep"
+          :step-snapping="!form.is_decimal_qty"
+          placeholder="0"
           class="w-full"
         />
-      </UFormField>
-      <UFormField
-        label="Max stock"
+      </UiField>
+      <UiField
+        :label="`Max stock (${unitName})`"
+        info="Restock up to this. Suggested order = max − available − on order."
         :error="error?.field('max_stock')"
       >
-        <UInput
+        <UInputNumber
           v-model="form.max_stock"
-          inputmode="decimal"
+          :min="0"
+          :step="qtyStep"
+          :step-snapping="!form.is_decimal_qty"
+          placeholder="0"
           class="w-full"
         />
-      </UFormField>
-      <UFormField
-        label="Opening stock"
+      </UiField>
+      <UiField
+        :label="`Opening stock (${unitName})`"
+        info="What's on the shelf now. Posted once as an opening balance."
         :error="error?.field('opening_qty')"
       >
-        <UInput
+        <UInputNumber
           v-model="form.opening_qty"
-          inputmode="decimal"
+          :min="0"
+          :step="qtyStep"
+          :step-snapping="!form.is_decimal_qty"
+          placeholder="0"
           class="w-full"
         />
-      </UFormField>
+      </UiField>
     </div>
     <UFormField
       v-if="supplierItems.length"

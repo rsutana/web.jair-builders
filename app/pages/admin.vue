@@ -84,7 +84,7 @@ function discard() {
 }
 
 const limitOptions = [0, 3, 5, 10].map(v => ({ value: v, label: v ? `${v}%` : 'None' }))
-const negOptions = computed(() => lookupOptions('negative-stock-policies').map(row => ({ value: row.code, label: row.name, sub: row.description ?? undefined })))
+const negOptions = computed(() => lookupOptions('negative-stock-policies').map(toTile))
 const returnOptions = [3, 7, 14].map(d => ({ value: d, label: `${d} days` }))
 const pinRules = computed(() => lookupOptions('authorization-actions'))
 
@@ -96,13 +96,19 @@ async function togglePinRule(code: string, value: boolean) {
   })
 }
 
-const vatOptions = [{ value: true, label: 'VAT-registered', sub: '12% VAT on sales' }, { value: false, label: 'Non-VAT', sub: 'No VAT line on receipts' }]
-const inclOptions = [{ value: false, label: 'VAT-exclusive', sub: 'VAT added on top of prices' }, { value: true, label: 'VAT-inclusive', sub: 'Prices already include VAT' }]
+const vatOptions = [
+  { value: true, label: 'VAT-registered', sub: '12% VAT on sales', icon: 'i-lucide-receipt-text', tone: 'secondary' as const },
+  { value: false, label: 'Non-VAT', sub: 'No VAT line on receipts', icon: 'i-lucide-receipt', tone: 'neutral' as const }
+]
+const inclOptions = [
+  { value: false, label: 'VAT-exclusive', sub: 'VAT added on top of prices', icon: 'i-lucide-plus', tone: 'secondary' as const },
+  { value: true, label: 'VAT-inclusive', sub: 'Prices already include VAT', icon: 'i-lucide-equal', tone: 'secondary' as const }
+]
 
 // Users
 const adding = ref(false)
 const newUser = reactive({ name: '', username: '', email: '', role: 'clerk', pin: '' })
-const roleOptions = computed(() => (roles.value ?? []).filter(role => role.is_active).map(role => ({ value: role.code, label: role.name, sub: role.description ?? undefined })))
+const roleOptions = computed(() => (roles.value ?? []).filter(role => role.is_active).map(role => ({ ...toTile(role), icon: role.icon ?? 'i-lucide-user-cog' })))
 const { error: userError, run: runAddUser } = useAction()
 const secret = ref<{ name: string, password: string } | null>(null)
 const pinFor = ref<User | null>(null)

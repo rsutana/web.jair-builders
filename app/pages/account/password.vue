@@ -73,10 +73,10 @@ async function submit() {
         class="w-full"
       />
     </UFormField>
-    <UFormField
+    <UiField
       v-if="auth.canApprove"
       label="Owner PIN (4 digits)"
-      help="Clerks ask for this PIN on discounts, voids and refunds. Leave empty to keep the current PIN."
+      info="Clerks ask for this PIN on discounts, voids and refunds. Leave empty to keep the current PIN."
       size="xl"
       :error="error?.field('pin')"
     >
@@ -89,7 +89,7 @@ async function submit() {
         size="xl"
         class="w-full"
       />
-    </UFormField>
+    </UiField>
     <UButton
       type="submit"
       label="Save and continue"

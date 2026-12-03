@@ -1,4 +1,5 @@
 import type { LookupName, LookupRow, Lookups } from '~/types/api'
+import type { ChipOption } from '~/components/ui/ChipGroup.vue'
 
 type RowOf<N extends LookupName> = Lookups[N]['rows'][number]
 
@@ -38,5 +39,15 @@ export function useLookups() {
     return find(name, code)?.name ?? code ?? ''
   }
 
-  return { lookups, load, rows, options, find, label }
+  /** Active rows as `<UiChipGroup look="tile">` options: name, description as the sub-line, icon and tone. */
+  function tiles<N extends LookupName>(name: N, filter?: (row: RowOf<N>) => boolean): ChipOption<string>[] {
+    return options(name, filter).map(row => toTile(row))
+  }
+
+  return { lookups, load, rows, options, find, label, tiles }
+}
+
+/** One lookup row (or role) as a choice tile. */
+export function toTile(row: Pick<LookupRow, 'code' | 'name' | 'description' | 'icon' | 'tone'>): ChipOption<string> {
+  return { value: row.code, label: row.name, sub: row.description ?? undefined, icon: row.icon ?? undefined, tone: row.tone ?? undefined }
 }

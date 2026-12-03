@@ -518,10 +518,16 @@ export interface ReportLibraryItem {
 }
 
 /** A row of a lookup table (former enum). Extra columns depend on the list. */
+/** Nuxt UI semantic color a choice tile uses. */
+export type Tone = 'primary' | 'secondary' | 'success' | 'warning' | 'error' | 'neutral'
+
 export interface LookupRow {
   code: string
   name: string
   description: string | null
+  /** Iconify name for choice tiles, e.g. `i-lucide-package-x`. */
+  icon: string | null
+  tone: Tone | null
   sort_order: number
   is_active: boolean
   is_system: boolean
@@ -574,6 +580,8 @@ export interface Role {
   code: string
   name: string
   description: string | null
+  icon: string | null
+  tone: Tone | null
   is_active: boolean
   is_system: boolean
   permissions: string[]

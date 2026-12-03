@@ -27,9 +27,27 @@ const BEHAVIORS: Record<string, { value: string, label: string }[]> = {
   'refund-methods': [{ value: 'cash', label: 'Cash' }, { value: 'original', label: 'Original method' }]
 }
 
+/** Lists shown as choice tiles: their rows also get an icon, a color and a one-line description. */
+const TILE_LISTS: LookupName[] = ['adjustment-reasons', 'adjustment-modes', 'customer-types', 'payment-methods', 'refund-methods', 'negative-stock-policies']
+const hasLook = computed(() => TILE_LISTS.includes(props.name))
+const LOOK_FIELDS = ['description', 'icon', 'tone'] as const
+const TONE_ITEMS = [
+  { value: 'secondary', label: 'Steel' }, { value: 'success', label: 'Green' }, { value: 'warning', label: 'Caution' },
+  { value: 'error', label: 'Red' }, { value: 'primary', label: 'Hi-vis' }, { value: 'neutral', label: 'Grey' }
+]
+const ICON_ITEMS = [
+  'tag', 'package', 'package-x', 'package-plus', 'package-search', 'package-check', 'calendar-x', 'shield-alert', 'shield-check',
+  'clipboard-check', 'clipboard-list', 'flag', 'wrench', 'hammer', 'truck', 'recycle', 'gift', 'ban', 'banknote', 'credit-card',
+  'smartphone', 'landmark', 'wallet', 'notebook-pen', 'building-2', 'user', 'users', 'hard-hat', 'circle-help'
+].map(name => ({ value: `i-lucide-${name}`, label: name.replaceAll('-', ' '), icon: `i-lucide-${name}` }))
+
+function lookOf(row: Partial<LookupRow>): Record<string, unknown> {
+  return hasLook.value ? Object.fromEntries(LOOK_FIELDS.map(f => [f, row[f] ?? null])) : {}
+}
+
 function draft(row: LookupRow): Record<string, unknown> {
   if (!drafts.has(row.code)) {
-    drafts.set(row.code, { name: row.name, sort_order: row.sort_order, is_active: row.is_active, ...Object.fromEntries(props.list.extra_fields.map(f => [f, row[f]])) })
+    drafts.set(row.code, { name: row.name, sort_order: row.sort_order, is_active: row.is_active, ...lookOf(row), ...Object.fromEntries(props.list.extra_fields.map(f => [f, row[f]])) })
   }
 
   return drafts.get(row.code)!
@@ -38,7 +56,7 @@ function draft(row: LookupRow): Record<string, unknown> {
 function changes(row: LookupRow): Record<string, unknown> {
   const d = draft(row)
 
-  return Object.fromEntries(Object.entries(d).filter(([key, value]) => row[key] !== value))
+  return Object.fromEntries(Object.entries(d).filter(([key, value]) => (row[key] ?? null) !== (value === '' ? null : value)))
 }
 
 function locked(row: LookupRow, field: string): boolean {
@@ -73,7 +91,7 @@ async function remove(row: LookupRow) {
 }
 
 function startAdd() {
-  fresh.value = ({ name: '', ...Object.fromEntries(props.list.extra_fields.map(f => [f, fieldType(f) === 'bool' ? false : fieldType(f) === 'number' ? 0 : fieldType(f) === 'behavior' ? BEHAVIORS[props.name]?.[0]?.value : ''])) })
+  fresh.value = ({ name: '', ...lookOf({ icon: 'i-lucide-tag', tone: 'secondary' }), ...Object.fromEntries(props.list.extra_fields.map(f => [f, fieldType(f) === 'bool' ? false : fieldType(f) === 'number' ? 0 : fieldType(f) === 'behavior' ? BEHAVIORS[props.name]?.[0]?.value : ''])) })
   error.value = null
   adding.value = true
 }
@@ -111,6 +129,12 @@ async function add() {
             <th class="py-2 pe-2 font-semibold">
               Name
             </th>
+            <th
+              v-if="hasLook"
+              class="py-2 pe-2 font-semibold"
+            >
+              Icon and color
+            </th>
             <th class="w-24 py-2 pe-2 font-semibold">
               Order
             </th>
@@ -144,7 +168,37 @@ async function add() {
                 class="w-full min-w-40"
                 :aria-label="`Name of ${row.code}`"
               />
+              <UInput
+                v-if="hasLook"
+                v-model="(draft(row).description as string)"
+                placeholder="One-line description"
+                size="sm"
+                class="mt-1 w-full min-w-40"
+                :aria-label="`Description of ${row.code}`"
+              />
               <span class="text-xs text-muted">{{ row.code }}{{ row.is_system ? ' · system' : '' }}</span>
+            </td>
+            <td
+              v-if="hasLook"
+              class="py-2 pe-2"
+            >
+              <div class="flex gap-2">
+                <USelectMenu
+                  v-model="(draft(row).icon as string)"
+                  :items="ICON_ITEMS"
+                  value-key="value"
+                  :icon="(draft(row).icon as string) || undefined"
+                  :search-input="{ placeholder: 'Find icon' }"
+                  class="w-40"
+                  :aria-label="`Icon of ${row.code}`"
+                />
+                <USelect
+                  v-model="(draft(row).tone as string)"
+                  :items="TONE_ITEMS"
+                  class="w-28"
+                  :aria-label="`Color of ${row.code}`"
+                />
+              </div>
             </td>
             <td class="py-2 pe-2">
               <UInputNumber
@@ -234,6 +288,33 @@ async function add() {
           autofocus
         />
       </UFormField>
+      <template v-if="hasLook">
+        <UFormField
+          label="Description"
+          :error="error?.field('description')"
+        >
+          <UInput
+            v-model="(fresh.description as string)"
+            placeholder="One line"
+          />
+        </UFormField>
+        <UFormField label="Icon">
+          <USelectMenu
+            v-model="(fresh.icon as string)"
+            :items="ICON_ITEMS"
+            value-key="value"
+            :icon="(fresh.icon as string) || undefined"
+            class="w-40"
+          />
+        </UFormField>
+        <UFormField label="Color">
+          <USelect
+            v-model="(fresh.tone as string)"
+            :items="TONE_ITEMS"
+            class="w-28"
+          />
+        </UFormField>
+      </template>
       <UFormField
         v-for="field in list.extra_fields"
         :key="field"
