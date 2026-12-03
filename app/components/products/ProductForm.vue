@@ -59,7 +59,9 @@ async function save() {
     barcode: form.barcode || null
   }))
   if (product) {
-    toast.add({ title: `${product.sku} created`, description: product.qty_on_hand ? 'Opening stock posted.' : 'Add opening stock from Stock → Adjust.', color: 'success', icon: 'i-lucide-check' })
+    const stockNote = product.qty_on_hand ? 'Opening stock posted.' : 'Add opening stock from Stock → Adjust.'
+    const barcodeNote = form.barcode ? '' : ` Barcode ${product.barcode} assigned; print a label from the product.`
+    toast.add({ title: `${product.sku} created`, description: stockNote + barcodeNote, color: 'success', icon: 'i-lucide-check' })
     emit('created', product)
   } else if (error.value) {
     toast.add({ title: 'Fix the highlighted fields', description: error.value.message, color: 'error', icon: 'i-lucide-circle-alert' })
@@ -89,6 +91,7 @@ async function save() {
       <UFormField
         label="Barcode"
         hint="optional"
+        help="Scan the maker's barcode, or leave blank to get one."
         :error="error?.field('barcode')"
       >
         <UInput

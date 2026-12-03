@@ -10,6 +10,8 @@ export function usePrintWindow() {
     /** A4 sales invoice. */
     invoice: (id: number) => openWindow(`/print/invoice/${id}`, 420, 720),
     /** Customer statement of account. */
-    statement: (id: number) => openWindow(`/print/statement/${id}`, 900, 900)
+    statement: (id: number) => openWindow(`/print/statement/${id}`, 900, 900),
+    /** Product barcode sticker (50 × 30 mm), copies chosen on the page. */
+    label: (id: number) => openWindow(`/print/label/${id}`, 480, 560)
   }
 }

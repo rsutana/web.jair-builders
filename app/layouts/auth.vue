@@ -23,7 +23,7 @@ const time = computed(() => new Intl.DateTimeFormat('en-PH', { hour: '2-digit', 
       </div>
       <div class="hidden flex-col gap-3.5 lg:flex">
         <div class="font-display text-4xl leading-tight font-bold">
-          Counter 1<br>Main store
+          Main store
         </div>
         <div class="text-[17px] text-secondary-200">
           {{ today }} · {{ time }}

@@ -6,6 +6,9 @@ const emit = defineEmits<{ updated: [product: Product] }>()
 
 const api = useApi()
 const toast = useToast()
+const auth = useAuthStore()
+const printWindow = usePrintWindow()
+const printableBarcode = computed(() => toEan13(props.product.barcode))
 const editing = ref(false)
 const newPrice = ref('')
 const newMin = ref('')
@@ -90,6 +93,45 @@ async function save() {
         <span class="font-display text-xl font-bold">{{ tile.value }}</span>
       </div>
     </div>
+
+    <section class="flex flex-col gap-2">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display text-lg font-bold">
+          Barcode
+        </h3>
+        <UButton
+          v-if="printableBarcode && auth.can('manage-products')"
+          label="Print label"
+          icon="i-lucide-printer"
+          color="secondary"
+          variant="outline"
+          @click="printWindow.label(product.id)"
+        />
+      </div>
+      <div class="flex items-center gap-4 rounded-2xl bg-default p-4 ring ring-line">
+        <UiBarcode
+          :code="product.barcode"
+          :bar-height="30"
+          class="w-48 shrink-0"
+        >
+          <UIcon
+            name="i-lucide-scan-barcode"
+            class="size-10 text-muted"
+          />
+        </UiBarcode>
+        <p class="text-sm text-muted">
+          <template v-if="!product.barcode">
+            No barcode. Find it at the counter by name or SKU.
+          </template>
+          <template v-else-if="printableBarcode">
+            Scan this at the counter. Stick a printed label on items that don't carry this barcode.
+          </template>
+          <template v-else>
+            {{ product.barcode }}: the maker's barcode on the item. Scan it at the counter.
+          </template>
+        </p>
+      </div>
+    </section>
 
     <section class="flex flex-col gap-2">
       <div class="flex items-center justify-between">

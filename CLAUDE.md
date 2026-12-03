@@ -32,12 +32,12 @@ Design source and phases: see `../CLAUDE.md`. Load the `nuxt-ui` skill before UI
 
 ## Shared UI
 
-- `UiTouchKeypad` (v-model text buffer; `allow-decimal`, `extra='00'|'±'`; logic in `utils/keypad.ts` `pressKey()`), `UiChipGroup` (pill filters with counts, or `look="tile"` choice grids), `UiStockBadge`, `UiRestricted` (cost for owners, "Restricted" otherwise), `UiStatTile`.
+- `UiTouchKeypad` (v-model text buffer; `allow-decimal`, `extra='00'|'±'`; logic in `utils/keypad.ts` `pressKey()`), `UiChipGroup` (pill filters with counts, or `look="tile"` choice grids), `UiStockBadge`, `UiRestricted` (cost for owners, "Restricted" otherwise), `UiStatTile`, `UiBarcode` (EAN-13/UPC-A as SVG via `utils/ean13.ts`, `bar-height` prop; slot shown for other codes).
 - **All option lists come from `useLookups()`** (`GET /lookups`, loaded by the auth middleware): `options('units')`, `options('payment-methods', r => r.is_pos)`, `label('payment-methods', code)`, `find(...)`. Never hardcode units, methods, reasons, statuses or types; drive behavior from row flags (`behavior`, `min_reference_length`, `reference_label`, `is_pin_required`, `allows_decimal`). Codes are plain `string`s in `types/api.ts`.
 - Admin → **Roles** (`AdminRoleEditor`, `/roles`) and **Lists** (`AdminListEditor`, generic editor for every lookup via `/lookups/{list}`); PIN rules toggle `authorization-actions` rows directly.
 - `AppOwnerPinModal`: lists `RequiredAuthorization`s, reason chips (or `preset-reason`), 4-dot PIN pad; one PIN posts one `POST /authorizations` per requirement and emits the granted authorizations. `utils/authorizations.ts` `uncovered()` mirrors the server matcher for UX.
 - POS cart lives in `stores/pos.ts`: every change is re-quoted by the server; a change needing the PIN stays `pending` and rolls back on cancel. Sales are posted with an `Idempotency-Key` generated when the pay sheet opens.
-- Print views: `/print/receipt/:id` (80 mm, `?reprint=1`), `/print/invoice/:id` (A4) and `/print/statement/:id` open in a new window via `usePrintWindow()` and call `window.print()`.
+- Print views: `/print/receipt/:id` (80 mm, `?reprint=1`), `/print/invoice/:id` (A4), `/print/statement/:id` and `/print/label/:id` (50 × 30 mm barcode stickers, copies picked on the page, no auto-print) open in a new window via `usePrintWindow()` and call `window.print()`.
 - Detail and edit views open in `USlideover` (`:ui="{ content: 'max-w-xl', body: 'bg-concrete' }"`); confirmations in `UModal`.
 
 ## Composables (`app/composables/`, auto-imported)
@@ -50,7 +50,7 @@ Logic used by 2+ pages/components lives here; pages and components keep only wir
 | `useAction({ toastErrors? })` | any async button/form action → `{ busy, error, run }`. `run(fn)` resolves to the result or `undefined` on failure; `error` is an `ApiError` for `UFormField :error="error?.field('x')"`. `toastErrors: true` shows the message as a toast instead (row actions, toggles). Extra failure handling: check `error.value` after `await run(...)`. **No hand-rolled `busy` / `try…catch…finally` in `.vue` files.** |
 | `useOpenWhile(ref)` | `v-model:open` for a modal/slideover shown while `ref` holds a value; closing clears it |
 | `useProductSearch(perPage = 8)` | product type-ahead → `{ term, results, clear }` (PO form, receiving) |
-| `usePrintWindow()` | `receipt(id, { reprint })`, `invoice(id)`, `statement(id)` pop-ups |
+| `usePrintWindow()` | `receipt(id, { reprint })`, `invoice(id)`, `statement(id)`, `label(id)` pop-ups |
 | `usePrintableSale()` | print pages: load sale + business details, then `window.print()` |
 | `useLookups()` | option lists (`options`, `label`, `find`, `rows`) |
 | `useCatalog()` | categories + suppliers, cached per session |
@@ -61,7 +61,7 @@ List searches use VueUse `refDebounced(search, 250)` directly (no wrapper).
 
 ## Screens
 
-`/login`, `/forgot-password`, `/reset-password`, `/account/password` (auth layout) · `/pos`, `/sales` (counter layout) · `/dashboard`, `/products`, `/stock`, `/purchasing`, `/purchasing/receive/:id|direct`, `/customers`, `/reports/:report`, `/admin` (back office) · `/print/receipt/:id`, `/print/invoice/:id`, `/print/statement/:id`.
+`/login`, `/forgot-password`, `/reset-password`, `/account/password` (auth layout) · `/pos`, `/sales` (counter layout) · `/dashboard`, `/products`, `/stock`, `/purchasing`, `/purchasing/receive/:id|direct`, `/customers`, `/reports/:report`, `/admin` (back office) · `/print/receipt/:id`, `/print/invoice/:id`, `/print/statement/:id`, `/print/label/:id`.
 Reports render generically from the API's `columns[].type` via `utils/report-format.ts` `formatCell()`. Sidebar badges come from `GET /nav-counts` (`useNavBadges()`).
 
 ## Conventions
