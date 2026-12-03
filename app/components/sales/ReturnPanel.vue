@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { OwnerAuthorization, RefundMethod, ReturnPreview, Sale, SaleReturn } from '~/types/api'
-import type { ApiError } from '~/utils/api-error'
 
 const props = defineProps<{ sale: Sale }>()
 const emit = defineEmits<{ done: [sale: Sale, saleReturn: SaleReturn, number: string], cancel: [] }>()
@@ -16,8 +15,9 @@ const methods = computed(() => options('refund-methods', row => row.behavior !==
 const method = ref<RefundMethod>(options('refund-methods', row => row.behavior === (isChargeSale.value ? 'credit' : 'cash'))[0]?.code ?? 'cash')
 const preview = ref<ReturnPreview | null>(null)
 const pinOpen = ref(false)
-const posting = ref(false)
-const error = ref<ApiError | null>(null)
+const check = useAction()
+const { busy: posting, error: postError, run } = useAction()
+const error = computed(() => postError.value ?? check.error.value)
 
 const returnable = computed(() => (props.sale.lines ?? []).filter(line => line.qty_returnable > 0))
 for (const line of returnable.value) {
@@ -40,18 +40,14 @@ function step(lineId: number, field: 'good' | 'damaged', delta: number, max: num
 }
 
 watchDebounced([lines, reason], async () => {
-  error.value = null
+  postError.value = null
+  check.error.value = null
   if (!lines.value.length || !reason.value) {
     preview.value = null
 
     return
   }
-  try {
-    preview.value = await api.post<ReturnPreview>(`/sales/${props.sale.id}/returns`, { reason: reason.value, refund_method: method.value, lines: lines.value, preview: true })
-  } catch (caught) {
-    error.value = caught as ApiError
-    preview.value = null
-  }
+  preview.value = await check.run(() => api.post<ReturnPreview>(`/sales/${props.sale.id}/returns`, { reason: reason.value, refund_method: method.value, lines: lines.value, preview: true })) ?? null
 }, { debounce: 250, deep: true })
 
 const canRefund = computed(() => !!preview.value && !!reason.value && count.value > 0)
@@ -73,20 +69,14 @@ function submit() {
 }
 
 async function post(granted: OwnerAuthorization[]) {
-  posting.value = true
-  error.value = null
-  try {
-    const result = await api.post<{ data: SaleReturn, number: string, sale: Sale }>(`/sales/${props.sale.id}/returns`, {
-      reason: reason.value,
-      refund_method: method.value,
-      lines: lines.value,
-      authorization_ids: granted.map(a => a.id)
-    })
+  const result = await run(() => api.post<{ data: SaleReturn, number: string, sale: Sale }>(`/sales/${props.sale.id}/returns`, {
+    reason: reason.value,
+    refund_method: method.value,
+    lines: lines.value,
+    authorization_ids: granted.map(a => a.id)
+  }))
+  if (result) {
     emit('done', result.sale, result.data, result.number)
-  } catch (caught) {
-    error.value = caught as ApiError
-  } finally {
-    posting.value = false
   }
 }
 </script>

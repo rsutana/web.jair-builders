@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { PaymentMethod, Sale } from '~/types/api'
-import type { ApiError } from '~/utils/api-error'
 
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ paid: [sale: Sale] }>()
@@ -12,8 +11,7 @@ const method = ref<PaymentMethod>('cash')
 const received = ref('')
 const reference = ref('')
 const idempotencyKey = ref('')
-const posting = ref(false)
-const error = ref<ApiError | null>(null)
+const { busy: posting, error, run } = useAction()
 
 const total = computed(() => pos.quote?.total ?? 0)
 const customer = computed(() => pos.customer)
@@ -91,23 +89,18 @@ async function complete() {
   if (!canComplete.value || !pos.customer) {
     return
   }
-  posting.value = true
-  error.value = null
-  try {
-    const sale = await api.post<Sale>('/sales', {
-      customer_id: pos.customer.id,
-      lines: pos.payload,
-      payment_method: method.value,
-      amount_received: behavior.value === 'cash' ? cash.value : null,
-      payment_reference: behavior.value === 'reference' ? reference.value : null,
-      authorization_ids: pos.authorizations.map(auth => auth.id)
-    }, { 'Idempotency-Key': idempotencyKey.value })
+  const customerId = pos.customer.id
+  const sale = await run(() => api.post<Sale>('/sales', {
+    customer_id: customerId,
+    lines: pos.payload,
+    payment_method: method.value,
+    amount_received: behavior.value === 'cash' ? cash.value : null,
+    payment_reference: behavior.value === 'reference' ? reference.value : null,
+    authorization_ids: pos.authorizations.map(auth => auth.id)
+  }, { 'Idempotency-Key': idempotencyKey.value }))
+  if (sale) {
     open.value = false
     emit('paid', sale)
-  } catch (caught) {
-    error.value = caught as ApiError
-  } finally {
-    posting.value = false
   }
 }
 </script>

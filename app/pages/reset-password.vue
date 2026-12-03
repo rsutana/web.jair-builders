@@ -1,18 +1,13 @@
 <script setup lang="ts">
-import type { ApiError } from '~/utils/api-error'
-
 definePageMeta({ layout: 'auth', public: true })
 
 const route = useRoute()
 const toast = useToast()
 const form = reactive({ password: '', password_confirmation: '' })
-const loading = ref(false)
-const error = ref<ApiError | null>(null)
+const { busy: loading, error, run } = useAction()
 
 async function submit() {
-  loading.value = true
-  error.value = null
-  try {
+  await run(async () => {
     const response = await useApi().post<{ message: string }>('/reset-password', {
       token: route.query.token,
       email: route.query.email,
@@ -20,11 +15,7 @@ async function submit() {
     })
     toast.add({ title: response.message, color: 'success', icon: 'i-lucide-check' })
     await navigateTo('/login')
-  } catch (caught) {
-    error.value = caught as ApiError
-  } finally {
-    loading.value = false
-  }
+  })
 }
 </script>
 

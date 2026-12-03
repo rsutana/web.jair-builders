@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { PermissionRow, Role } from '~/types/api'
-import type { ApiError } from '~/utils/api-error'
 
 /**
  * Roles and the permissions each one grants. The Owner role always has everything.
@@ -13,7 +12,8 @@ const { rows } = useLookups()
 const roles = ref<Role[]>([])
 const editing = ref<string | 'new' | null>(null)
 const form = reactive({ name: '', description: '', permissions: [] as string[], is_active: true })
-const error = ref<ApiError | null>(null)
+const { busy, error, run } = useAction()
+const { run: runRemove } = useAction({ toastErrors: true })
 
 async function load() {
   roles.value = await api.get<Role[]>('/roles')
@@ -42,8 +42,7 @@ function toggle(code: string, on: boolean) {
 }
 
 async function save() {
-  error.value = null
-  try {
+  await run(async () => {
     if (editing.value === 'new') {
       await api.post('/roles', form)
     } else {
@@ -54,20 +53,16 @@ async function save() {
     editing.value = null
     await load()
     emit('changed')
-  } catch (caught) {
-    error.value = caught as ApiError
-  }
+  })
 }
 
 async function remove(role: Role) {
-  try {
+  await runRemove(async () => {
     await api.del(`/roles/${role.code}`)
     toast.add({ title: `${role.name} deleted`, color: 'neutral' })
     await load()
     emit('changed')
-  } catch (caught) {
-    toast.add({ title: (caught as ApiError).message, color: 'error' })
-  }
+  })
 }
 
 const isOwnerRole = computed(() => editing.value === 'owner')
@@ -183,6 +178,7 @@ const isOwnerRole = computed(() => editing.value === 'owner')
               type="submit"
               label="Save role"
               color="primary"
+              :loading="busy"
             />
           </div>
         </form>

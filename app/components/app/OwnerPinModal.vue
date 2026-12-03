@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { OwnerAuthorization, RequiredAuthorization } from '~/types/api'
-import type { ApiError } from '~/utils/api-error'
 import { pressKey } from '~/utils/keypad'
 import type { KeypadKey } from '~/utils/keypad'
 
@@ -24,7 +23,7 @@ const reason = ref<string | null>(null)
 const pin = ref('')
 const message = ref('')
 const isError = ref(false)
-const busy = ref(false)
+const { busy, error, run } = useAction()
 
 watch(open, (value) => {
   if (value) {
@@ -54,12 +53,11 @@ async function press(key: KeypadKey) {
 }
 
 async function submit() {
-  busy.value = true
-  try {
-    const granted: OwnerAuthorization[] = []
+  const granted = await run(async () => {
+    const list: OwnerAuthorization[] = []
 
     for (const need of props.requirements) {
-      granted.push(await api.post<OwnerAuthorization>('/authorizations', {
+      list.push(await api.post<OwnerAuthorization>('/authorizations', {
         pin: pin.value,
         action: need.action,
         reason: reason.value,
@@ -67,15 +65,16 @@ async function submit() {
         amount: need.amount
       }))
     }
+
+    return list
+  })
+  if (granted) {
     emit('authorized', granted)
     open.value = false
-  } catch (caught) {
-    const error = caught as ApiError
-    message.value = error.message
+  } else if (error.value) {
+    message.value = error.value.message
     isError.value = true
     pin.value = ''
-  } finally {
-    busy.value = false
   }
 }
 

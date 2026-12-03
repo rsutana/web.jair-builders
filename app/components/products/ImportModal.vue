@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { ImportResult } from '~/types/api'
-import type { ApiError } from '~/utils/api-error'
 
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ imported: [] }>()
@@ -8,8 +7,7 @@ const emit = defineEmits<{ imported: [] }>()
 const api = useApi()
 const file = ref<File | null>(null)
 const result = ref<ImportResult | null>(null)
-const loading = ref(false)
-const error = ref<ApiError | null>(null)
+const { busy: loading, error, run } = useAction()
 
 watch(open, (value) => {
   if (value) {
@@ -23,19 +21,14 @@ async function upload() {
   if (!file.value) {
     return
   }
-  loading.value = true
-  error.value = null
-  try {
-    const body = new FormData()
-    body.append('file', file.value)
-    result.value = await api.post<ImportResult>('/products/import', body)
-    if (result.value.imported) {
+  const body = new FormData()
+  body.append('file', file.value)
+  const imported = await run(() => api.post<ImportResult>('/products/import', body))
+  if (imported) {
+    result.value = imported
+    if (imported.imported) {
       emit('imported')
     }
-  } catch (caught) {
-    error.value = caught as ApiError
-  } finally {
-    loading.value = false
   }
 }
 </script>

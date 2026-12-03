@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { Paginated, PurchaseOrder, PurchaseOrderStatus } from '~/types/api'
-import type { ApiError } from '~/utils/api-error'
 
 definePageMeta({ permission: 'manage-purchasing' })
 
 const api = useApi()
 const toast = useToast()
 const creating = ref(false)
+const { run } = useAction({ toastErrors: true })
 
 const { data, status, refresh } = await useAsyncData('purchase-orders', () => api.get<Paginated<PurchaseOrder>>('/purchase-orders'))
 
@@ -23,13 +23,11 @@ function canReceive(order: PurchaseOrder): boolean {
 }
 
 async function markOrdered(order: PurchaseOrder) {
-  try {
+  await run(async () => {
     await api.patch(`/purchase-orders/${order.id}`, { status: 'ordered' })
     toast.add({ title: `${order.number} ordered`, color: 'success' })
     refresh()
-  } catch (caught) {
-    toast.add({ title: (caught as ApiError).message, color: 'error' })
-  }
+  })
 }
 
 function onSaved() {

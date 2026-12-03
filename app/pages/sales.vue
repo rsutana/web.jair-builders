@@ -8,6 +8,7 @@ type Day = 'today' | 'yesterday' | 'week'
 const api = useApi()
 const auth = useAuthStore()
 const toast = useToast()
+const print = usePrintWindow()
 const { load: loadSettings } = useStoreSettings()
 const day = ref<Day>('today')
 const search = ref('')
@@ -61,10 +62,6 @@ function onReturned(sale: Sale, saleReturn: SaleReturn, number: string) {
   selected.value = sale
   view.value = 'detail'
   refresh()
-}
-
-function print(path: string) {
-  window.open(path, '_blank', 'noopener,width=420,height=720')
 }
 </script>
 
@@ -168,7 +165,7 @@ function print(path: string) {
                 icon="i-lucide-printer"
                 color="neutral"
                 variant="outline"
-                @click="print(`/print/receipt/${selected.id}?reprint=1`)"
+                @click="print.receipt(selected.id, { reprint: true })"
               />
               <UButton
                 label="Return items"

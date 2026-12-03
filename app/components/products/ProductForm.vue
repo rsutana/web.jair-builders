@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { Product, Unit } from '~/types/api'
-import type { ApiError } from '~/utils/api-error'
 
 const emit = defineEmits<{ created: [product: Product], cancel: [] }>()
 
@@ -13,8 +12,7 @@ const form = reactive({
   unit: 'piece' as Unit, price: '', average_cost: '', min_price: '', reorder_level: '', max_stock: '', barcode: '',
   is_decimal_qty: false, opening_qty: ''
 })
-const saving = ref(false)
-const error = ref<ApiError | null>(null)
+const { busy: saving, error, run } = useAction()
 
 const categoryItems = computed(() => categories.value.map(c => ({ label: c.name, value: c.id })))
 const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, value: s.id })))
@@ -50,26 +48,21 @@ function numberOrNull(value: string): number | null {
 }
 
 async function save() {
-  saving.value = true
-  error.value = null
-  try {
-    const product = await api.post<Product>('/products', {
-      ...form,
-      price: numberOrNull(form.price),
-      average_cost: numberOrNull(form.average_cost),
-      min_price: numberOrNull(form.min_price),
-      reorder_level: numberOrNull(form.reorder_level),
-      max_stock: numberOrNull(form.max_stock),
-      opening_qty: numberOrNull(form.opening_qty),
-      barcode: form.barcode || null
-    })
+  const product = await run(() => api.post<Product>('/products', {
+    ...form,
+    price: numberOrNull(form.price),
+    average_cost: numberOrNull(form.average_cost),
+    min_price: numberOrNull(form.min_price),
+    reorder_level: numberOrNull(form.reorder_level),
+    max_stock: numberOrNull(form.max_stock),
+    opening_qty: numberOrNull(form.opening_qty),
+    barcode: form.barcode || null
+  }))
+  if (product) {
     toast.add({ title: `${product.sku} created`, description: product.qty_on_hand ? 'Opening stock posted.' : 'Add opening stock from Stock → Adjust.', color: 'success', icon: 'i-lucide-check' })
     emit('created', product)
-  } catch (caught) {
-    error.value = caught as ApiError
+  } else if (error.value) {
     toast.add({ title: 'Fix the highlighted fields', description: error.value.message, color: 'error', icon: 'i-lucide-circle-alert' })
-  } finally {
-    saving.value = false
   }
 }
 </script>

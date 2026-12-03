@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { Customer, Paginated } from '~/types/api'
-import type { ApiError } from '~/utils/api-error'
 
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ pick: [customer: Customer] }>()
@@ -11,17 +10,15 @@ const toast = useToast()
 const search = ref('')
 const debounced = refDebounced(search, 250)
 const customers = ref<Customer[]>([])
-const loading = ref(false)
 const adding = ref(false)
 const form = reactive({ name: '', phone: '', type: 'individual' })
-const error = ref<ApiError | null>(null)
+const { busy: loading, run: runLoad } = useAction({ toastErrors: true })
+const { error, run } = useAction()
 
 async function load() {
-  loading.value = true
-  try {
-    customers.value = (await api.get<Paginated<Customer>>('/customers', { search: debounced.value || undefined, per_page: 50 })).data
-  } finally {
-    loading.value = false
+  const page = await runLoad(() => api.get<Paginated<Customer>>('/customers', { search: debounced.value || undefined, per_page: 50 }))
+  if (page) {
+    customers.value = page.data
   }
 }
 
@@ -43,13 +40,10 @@ function pick(customer: Customer) {
 }
 
 async function add() {
-  error.value = null
-  try {
-    const customer = await api.post<Customer>('/customers', { ...form, phone: form.phone || null })
+  const customer = await run(() => api.post<Customer>('/customers', { ...form, phone: form.phone || null }))
+  if (customer) {
     toast.add({ title: `${customer.name} added`, description: 'Only the Owner can set a credit limit.', color: 'success', icon: 'i-lucide-check' })
     pick(customer)
-  } catch (caught) {
-    error.value = caught as ApiError
   }
 }
 

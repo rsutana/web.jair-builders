@@ -70,14 +70,7 @@ function onCreated(product: Product) {
   refresh()
 }
 
-const slideoverOpen = computed({
-  get: () => panel.value !== null,
-  set: (value) => {
-    if (!value) {
-      panel.value = null
-    }
-  }
-})
+const slideoverOpen = useOpenWhile(panel)
 
 function availableClass(product: Product): string {
   return product.stock_status === 'out' ? 'text-error' : product.stock_status === 'low' ? 'text-warning' : ''

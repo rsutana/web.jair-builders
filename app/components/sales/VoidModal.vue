@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { ActionResult, OwnerAuthorization, RequiredAuthorization, Sale } from '~/types/api'
-import type { ApiError } from '~/utils/api-error'
 
 const props = defineProps<{ sale: Sale }>()
 const open = defineModel<boolean>('open', { default: false })
@@ -10,8 +9,7 @@ const api = useApi()
 const auth = useAuthStore()
 const reason = ref<string | null>(null)
 const pinOpen = ref(false)
-const busy = ref(false)
-const error = ref<ApiError | null>(null)
+const { busy, error, run } = useAction()
 
 watch(open, (value) => {
   if (value) {
@@ -42,17 +40,10 @@ function go() {
 }
 
 async function post(granted: OwnerAuthorization[]) {
-  busy.value = true
-  error.value = null
-  try {
-    const result = await api.post<ActionResult<Sale>>(`/sales/${props.sale.id}/void`, { reason: reason.value, authorization_ids: granted.map(a => a.id) })
-    open.value = false
+  const result = await run(() => api.post<ActionResult<Sale>>(`/sales/${props.sale.id}/void`, { reason: reason.value, authorization_ids: granted.map(a => a.id) }))
+  open.value = !result
+  if (result) {
     emit('voided', result.data, result.number)
-  } catch (caught) {
-    error.value = caught as ApiError
-    open.value = true
-  } finally {
-    busy.value = false
   }
 }
 </script>

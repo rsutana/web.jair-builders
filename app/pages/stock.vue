@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
 import type { ActionResult, Paginated, Product, ProductListMeta, StockMovement } from '~/types/api'
-import type { ApiError } from '~/utils/api-error'
 
 definePageMeta({ permission: 'manage-stock' })
 
@@ -15,7 +14,9 @@ const debouncedSearch = refDebounced(search, 250)
 const ledgerPage = ref(1)
 const adjusting = ref<Product | null>(null)
 const pendingDamaged = ref<{ product: Product, action: 'restore' | 'write-off' } | null>(null)
-const busy = ref(false)
+const { busy, run } = useAction({ toastErrors: true })
+const adjustOpen = useOpenWhile(adjusting)
+const confirmOpen = useOpenWhile(pendingDamaged)
 
 const { data: stock, status: stockStatus, refresh: refreshStock } = await useAsyncData('stock-onhand', () => api.get<Paginated<Product> & { meta: ProductListMeta }>('/products', {
   search: debouncedSearch.value || undefined,
@@ -80,8 +81,7 @@ async function confirmDamaged() {
     return
   }
   const { product, action } = pendingDamaged.value
-  busy.value = true
-  try {
+  await run(async () => {
     const result = await api.post<ActionResult<Product>>(`/stock/damaged/${product.id}/${action}`)
     toast.add({
       title: action === 'restore' ? `${qty(product.qty_damaged, product.unit)} back to sellable stock` : `Wrote off ${qty(product.qty_damaged, product.unit)} (${peso(product.damaged_value)} at cost)`,
@@ -91,29 +91,8 @@ async function confirmDamaged() {
     })
     pendingDamaged.value = null
     await Promise.all([refreshDamaged(), refreshStock()])
-  } catch (caught) {
-    toast.add({ title: (caught as ApiError).message, color: 'error' })
-  } finally {
-    busy.value = false
-  }
+  })
 }
-
-const adjustOpen = computed({
-  get: () => adjusting.value !== null,
-  set: (value) => {
-    if (!value) {
-      adjusting.value = null
-    }
-  }
-})
-const confirmOpen = computed({
-  get: () => pendingDamaged.value !== null,
-  set: (value) => {
-    if (!value) {
-      pendingDamaged.value = null
-    }
-  }
-})
 </script>
 
 <template>

@@ -1,23 +1,14 @@
 <script setup lang="ts">
-import type { ApiError } from '~/utils/api-error'
-
 definePageMeta({ layout: 'auth', public: true, guestOnly: true })
 
 const email = ref('')
 const sent = ref<string | null>(null)
-const loading = ref(false)
-const error = ref<ApiError | null>(null)
+const { busy: loading, error, run } = useAction()
 
 async function submit() {
-  loading.value = true
-  error.value = null
-  try {
-    const response = await useApi().post<{ message: string }>('/forgot-password', { email: email.value.trim() })
+  const response = await run(() => useApi().post<{ message: string }>('/forgot-password', { email: email.value.trim() }))
+  if (response) {
     sent.value = response.message
-  } catch (caught) {
-    error.value = caught as ApiError
-  } finally {
-    loading.value = false
   }
 }
 </script>

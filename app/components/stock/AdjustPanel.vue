@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { AdjustmentMode, AdjustmentReason, Product, StockAdjustment } from '~/types/api'
-import type { ApiError } from '~/utils/api-error'
 
 const props = defineProps<{ product: Product }>()
 const emit = defineEmits<{ posted: [adjustment: StockAdjustment], cancel: [] }>()
@@ -13,8 +12,7 @@ const sign = ref<1 | -1>(-1)
 const reason = ref<AdjustmentReason | null>(null)
 const note = ref('')
 const confirming = ref(false)
-const posting = ref(false)
-const error = ref<ApiError | null>(null)
+const { busy: posting, error, run } = useAction()
 
 const { options } = useLookups()
 const reasons = computed(() => options('adjustment-reasons').map(row => ({ value: row.code as AdjustmentReason, label: row.name })))
@@ -53,29 +51,25 @@ async function post() {
 
     return
   }
-  posting.value = true
-  error.value = null
-  try {
-    const adjustment = await api.post<StockAdjustment>('/stock/adjustments', {
-      product_id: props.product.id,
-      mode: mode.value,
-      qty: mode.value === 'count' ? value.value : change.value,
-      reason: reason.value,
-      note: note.value || null
-    })
-    toast.add({
-      title: `${adjustment.number} posted`,
-      description: `${props.product.name} is now ${qty(adjustment.qty_after, props.product.unit)}. See Movements.`,
-      color: 'success',
-      icon: 'i-lucide-check'
-    })
-    emit('posted', adjustment)
-  } catch (caught) {
-    error.value = caught as ApiError
+  const adjustment = await run(() => api.post<StockAdjustment>('/stock/adjustments', {
+    product_id: props.product.id,
+    mode: mode.value,
+    qty: mode.value === 'count' ? value.value : change.value,
+    reason: reason.value,
+    note: note.value || null
+  }))
+  if (!adjustment) {
     confirming.value = false
-  } finally {
-    posting.value = false
+
+    return
   }
+  toast.add({
+    title: `${adjustment.number} posted`,
+    description: `${props.product.name} is now ${qty(adjustment.qty_after, props.product.unit)}. See Movements.`,
+    color: 'success',
+    icon: 'i-lucide-check'
+  })
+  emit('posted', adjustment)
 }
 </script>
 

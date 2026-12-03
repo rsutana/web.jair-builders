@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import type { ApiError } from '~/utils/api-error'
-
 definePageMeta({ layout: 'auth', public: true, guestOnly: true })
 
 const auth = useAuthStore()
@@ -8,21 +6,16 @@ const route = useRoute()
 
 const form = reactive({ login: '', password: '', remember: true })
 const showPassword = ref(false)
-const loading = ref(false)
-const error = ref<ApiError | null>(null)
+const { busy: loading, error, run } = useAction()
 
 async function submit() {
-  error.value = null
-  loading.value = true
-  try {
+  await run(async () => {
     await auth.login(form.login.trim(), form.password, form.remember)
     const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/') ? route.query.redirect : null
     await navigateTo(redirect ?? auth.landingRoute())
-  } catch (caught) {
-    error.value = caught as ApiError
+  })
+  if (error.value) {
     form.password = ''
-  } finally {
-    loading.value = false
   }
 }
 </script>

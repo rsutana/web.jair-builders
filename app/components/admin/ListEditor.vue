@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { LookupList, LookupName, LookupRow } from '~/types/api'
-import type { ApiError } from '~/utils/api-error'
 
 /**
  * Generic editor for one lookup list: rename, reorder, turn off, add and delete entries,
@@ -15,7 +14,8 @@ const toast = useToast()
 const drafts = reactive(new Map<string, Record<string, unknown>>())
 const adding = ref(false)
 const fresh = ref<Record<string, unknown>>({})
-const error = ref<ApiError | null>(null)
+const { run: runRow } = useAction({ toastErrors: true })
+const { error, run } = useAction()
 
 const LABELS: Record<string, string> = {
   allows_decimal: 'Sold in fractions', behavior: 'Behaves like', min_reference_length: 'Min. reference digits',
@@ -56,24 +56,20 @@ function fieldType(field: string): 'bool' | 'number' | 'behavior' | 'text' {
 async function save(row: LookupRow) {
   const body = changes(row)
   if (!Object.keys(body).length) return
-  try {
+  await runRow(async () => {
     await api.patch(`/lookups/${props.name}/${row.code}`, body)
     toast.add({ title: `${String(body.name ?? row.name)} saved`, color: 'success', icon: 'i-lucide-check' })
     drafts.delete(row.code)
     emit('changed')
-  } catch (caught) {
-    toast.add({ title: (caught as ApiError).message, color: 'error' })
-  }
+  })
 }
 
 async function remove(row: LookupRow) {
-  try {
+  await runRow(async () => {
     await api.del(`/lookups/${props.name}/${row.code}`)
     toast.add({ title: `${row.name} deleted`, color: 'neutral' })
     emit('changed')
-  } catch (caught) {
-    toast.add({ title: (caught as ApiError).message, color: 'error' })
-  }
+  })
 }
 
 function startAdd() {
@@ -83,15 +79,12 @@ function startAdd() {
 }
 
 async function add() {
-  error.value = null
-  try {
+  await run(async () => {
     await api.post(`/lookups/${props.name}`, fresh.value)
     toast.add({ title: `${String(fresh.value.name)} added`, color: 'success', icon: 'i-lucide-check' })
     adding.value = false
     emit('changed')
-  } catch (caught) {
-    error.value = caught as ApiError
-  }
+  })
 }
 </script>
 

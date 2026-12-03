@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { HeldSale } from '~/types/api'
-import type { ApiError } from '~/utils/api-error'
 
 const open = defineModel<boolean>('open', { default: false })
 const props = defineProps<{ items: HeldSale[] }>()
@@ -9,7 +8,8 @@ const emit = defineEmits<{ changed: [] }>()
 const api = useApi()
 const pos = usePosStore()
 const toast = useToast()
-const busy = ref<number | null>(null)
+const { busy, run } = useAction({ toastErrors: true })
+const busyId = ref<number | null>(null)
 
 async function resume(held: HeldSale) {
   if (!pos.isEmpty) {
@@ -17,28 +17,22 @@ async function resume(held: HeldSale) {
 
     return
   }
-  busy.value = held.id
-  try {
+  busyId.value = held.id
+  await run(async () => {
     const resumed = await api.post<HeldSale>(`/held-sales/${held.id}/resume`)
     await pos.restore(resumed.customer!, (resumed.lines ?? []).map(line => ({ product: line.product, qty: line.qty, discount_pct: line.discount_pct })))
     open.value = false
     emit('changed')
-  } catch (caught) {
-    toast.add({ title: (caught as ApiError).message, color: 'error' })
-  } finally {
-    busy.value = null
-  }
+  })
 }
 
 async function discard(held: HeldSale) {
-  busy.value = held.id
-  try {
+  busyId.value = held.id
+  await run(async () => {
     await api.del(`/held-sales/${held.id}`)
     toast.add({ title: `${held.number} discarded. Its stock is available again.`, color: 'neutral' })
     emit('changed')
-  } finally {
-    busy.value = null
-  }
+  })
 }
 </script>
 
@@ -69,14 +63,14 @@ async function discard(held: HeldSale) {
             label="Discard"
             color="error"
             variant="ghost"
-            :loading="busy === held.id"
+            :loading="busy && busyId === held.id"
             @click="discard(held)"
           />
           <UButton
             label="Resume"
             color="secondary"
             size="xl"
-            :loading="busy === held.id"
+            :loading="busy && busyId === held.id"
             @click="resume(held)"
           />
         </li>

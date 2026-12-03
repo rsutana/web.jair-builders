@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { LookupName, Role, StoreSettings, User } from '~/types/api'
-import type { ApiError } from '~/utils/api-error'
 
 definePageMeta({ permission: 'manage-settings' })
 
@@ -16,7 +15,8 @@ const { lookups, options: lookupOptions } = lookupsApi
 const { data: roles, refresh: refreshRoles } = await useAsyncData('roles', () => api.get<Role[]>('/roles'))
 const tab = ref<Tab>('users')
 const draft = ref<Draft | null>(null)
-const saving = ref(false)
+const { busy: saving, run: runSave } = useAction({ toastErrors: true })
+const { run } = useAction({ toastErrors: true })
 
 const { data: users, refresh: refreshUsers } = await useAsyncData('users', () => api.get<User[]>('/users'))
 const { data: numbering } = await useAsyncData('numbering', () => api.get<{ type: string, label: string, next: string }[]>('/settings/numbering'))
@@ -71,16 +71,11 @@ const changed = computed(() => {
 const dirtyCount = computed(() => Object.keys(changed.value).length)
 
 async function save() {
-  saving.value = true
-  try {
-    const result = await api.patch<{ data: StoreSettings, number: string | null }>('/settings', changed.value)
+  const result = await runSave(() => api.patch<{ data: StoreSettings, number: string | null }>('/settings', changed.value))
+  if (result) {
     settings.value = result.data
     draft.value = { ...result.data }
     toast.add({ title: 'Saved', description: result.number ? `Logged as ${result.number}` : undefined, color: 'success', icon: 'i-lucide-check' })
-  } catch (caught) {
-    toast.add({ title: (caught as ApiError).message, color: 'error' })
-  } finally {
-    saving.value = false
   }
 }
 
@@ -94,13 +89,11 @@ const returnOptions = [3, 7, 14].map(d => ({ value: d, label: `${d} days` }))
 const pinRules = computed(() => lookupOptions('authorization-actions'))
 
 async function togglePinRule(code: string, value: boolean) {
-  try {
+  await run(async () => {
     await api.patch(`/lookups/authorization-actions/${code}`, { is_pin_required: value })
     await reloadLookups()
     toast.add({ title: value ? 'Owner PIN now required' : 'Owner PIN no longer required', color: 'neutral' })
-  } catch (caught) {
-    toast.add({ title: (caught as ApiError).message, color: 'error' })
-  }
+  })
 }
 
 const vatOptions = [{ value: true, label: 'VAT-registered', sub: '12% VAT on sales' }, { value: false, label: 'Non-VAT', sub: 'No VAT line on receipts' }]
@@ -110,69 +103,56 @@ const inclOptions = [{ value: false, label: 'VAT-exclusive', sub: 'VAT added on 
 const adding = ref(false)
 const newUser = reactive({ name: '', username: '', email: '', role: 'clerk', pin: '' })
 const roleOptions = computed(() => (roles.value ?? []).filter(role => role.is_active).map(role => ({ value: role.code, label: role.name, sub: role.description ?? undefined })))
-const userError = ref<ApiError | null>(null)
+const { error: userError, run: runAddUser } = useAction()
 const secret = ref<{ name: string, password: string } | null>(null)
 const pinFor = ref<User | null>(null)
 const pinValue = ref('')
+const secretOpen = useOpenWhile(secret)
+const pinOpen = useOpenWhile(pinFor)
 
 async function addUser() {
-  userError.value = null
-  try {
-    const result = await api.post<{ data: User, temporary_password: string }>('/users', { ...newUser, email: newUser.email || null, pin: roleCanApprove(newUser.role) ? newUser.pin : null })
+  const result = await runAddUser(() => api.post<{ data: User, temporary_password: string }>('/users', { ...newUser, email: newUser.email || null, pin: roleCanApprove(newUser.role) ? newUser.pin : null }))
+  if (result) {
     secret.value = { name: result.data.name, password: result.temporary_password }
     adding.value = false
     Object.assign(newUser, { name: '', username: '', email: '', role: 'clerk', pin: '' })
     refreshUsers()
-  } catch (caught) {
-    userError.value = caught as ApiError
   }
 }
 
 async function toggleActive(user: User) {
-  try {
+  await run(async () => {
     await api.patch(`/users/${user.id}`, { is_active: !user.is_active })
     toast.add({ title: user.is_active ? `${user.name} deactivated. They can no longer sign in.` : `${user.name} reactivated.`, color: 'neutral' })
     refreshUsers()
-  } catch (caught) {
-    toast.add({ title: (caught as ApiError).message, color: 'error' })
-  }
+  })
 }
 
 async function resetPassword(user: User) {
-  const result = await api.post<{ temporary_password: string }>(`/users/${user.id}/reset-password`)
-  secret.value = { name: user.name, password: result.temporary_password }
+  const result = await run(() => api.post<{ temporary_password: string }>(`/users/${user.id}/reset-password`))
+  if (result) {
+    secret.value = { name: user.name, password: result.temporary_password }
+  }
 }
 
 async function savePin() {
-  if (!pinFor.value) return
-  try {
-    await api.put(`/users/${pinFor.value.id}/pin`, { pin: pinValue.value })
-    toast.add({ title: `New PIN set for ${pinFor.value.name}`, color: 'success' })
+  const user = pinFor.value
+  if (!user) return
+  await run(async () => {
+    await api.put(`/users/${user.id}/pin`, { pin: pinValue.value })
+    toast.add({ title: `New PIN set for ${user.name}`, color: 'success' })
     pinFor.value = null
     pinValue.value = ''
-  } catch (caught) {
-    toast.add({ title: (caught as ApiError).message, color: 'error' })
-  }
+  })
 }
 
 async function startExport() {
-  await api.post('/exports')
-  toast.add({ title: 'Export started', description: 'Refresh this list in a moment to download the .zip.', color: 'neutral' })
-  refreshExports()
+  await run(async () => {
+    await api.post('/exports')
+    toast.add({ title: 'Export started', description: 'Refresh this list in a moment to download the .zip.', color: 'neutral' })
+    refreshExports()
+  })
 }
-
-const secretOpen = computed({
-  get: () => secret.value !== null,
-  set: (value) => {
-    if (!value) secret.value = null
-  }
-})
-const pinOpen = computed({
-  get: () => pinFor.value !== null,
-  set: (value) => {
-    if (!value) pinFor.value = null
-  }
-})
 </script>
 
 <template>

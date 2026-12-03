@@ -1,28 +1,20 @@
 <script setup lang="ts">
 import type { User } from '~/types/api'
-import type { ApiError } from '~/utils/api-error'
 
 definePageMeta({ layout: 'auth' })
 
 const auth = useAuthStore()
 const toast = useToast()
 const form = reactive({ current_password: '', password: '', password_confirmation: '', pin: '' })
-const loading = ref(false)
-const error = ref<ApiError | null>(null)
+const { busy: loading, error, run } = useAction()
 
 async function submit() {
-  loading.value = true
-  error.value = null
-  try {
+  await run(async () => {
     const user = await useApi().put<User>('/me/password', { ...form, pin: form.pin || null })
     auth.setUser({ ...user, permissions: auth.user?.permissions })
     toast.add({ title: 'Password saved', color: 'success', icon: 'i-lucide-check' })
     await navigateTo(auth.landingRoute())
-  } catch (caught) {
-    error.value = caught as ApiError
-  } finally {
-    loading.value = false
-  }
+  })
 }
 </script>
 

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { ActionResult, Product } from '~/types/api'
-import type { ApiError } from '~/utils/api-error'
 
 const props = defineProps<{ product: Product }>()
 const emit = defineEmits<{ updated: [product: Product] }>()
@@ -10,8 +9,7 @@ const toast = useToast()
 const editing = ref(false)
 const newPrice = ref('')
 const newMin = ref('')
-const saving = ref(false)
-const error = ref<ApiError | null>(null)
+const { busy: saving, error, run } = useAction()
 
 watch(() => props.product.id, () => {
   editing.value = false
@@ -71,17 +69,11 @@ function startEdit() {
 }
 
 async function save() {
-  saving.value = true
-  error.value = null
-  try {
-    const result = await api.post<ActionResult<Product>>(`/products/${props.product.id}/price`, { price: priceValue.value, min_price: minValue.value })
+  const result = await run(() => api.post<ActionResult<Product>>(`/products/${props.product.id}/price`, { price: priceValue.value, min_price: minValue.value }))
+  if (result) {
     emit('updated', result.data)
     editing.value = false
     toast.add({ title: `Price updated to ${peso(result.data.price)}`, description: `Logged as ${result.number}`, color: 'success', icon: 'i-lucide-check' })
-  } catch (caught) {
-    error.value = caught as ApiError
-  } finally {
-    saving.value = false
   }
 }
 </script>

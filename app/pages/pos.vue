@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { Category, Customer, HeldSale, Paginated, Product, Sale } from '~/types/api'
-import type { ApiError } from '~/utils/api-error'
 
 definePageMeta({ layout: false, permission: 'use-pos' })
 
 const api = useApi()
 const toast = useToast()
+const { run } = useAction({ toastErrors: true })
 const auth = useAuthStore()
 const pos = usePosStore()
 const { load: loadSettings } = useStoreSettings()
@@ -102,14 +102,13 @@ async function hold() {
   if (!pos.customer) {
     return
   }
-  try {
-    const result = await api.post<HeldSale>('/held-sales', { customer_id: pos.customer.id, lines: pos.payload })
+  const customerId = pos.customer.id
+  await run(async () => {
+    const result = await api.post<HeldSale>('/held-sales', { customer_id: customerId, lines: pos.payload })
     toast.add({ title: `Sale held as ${result.number}`, description: 'Its quantities are reserved until end of day.', color: 'neutral', icon: 'i-lucide-pause' })
     pos.clear()
     await Promise.all([loadHeld(), loadProducts()])
-  } catch (caught) {
-    toast.add({ title: (caught as ApiError).message, color: 'error' })
-  }
+  })
 }
 
 function onPaid(sale: Sale) {

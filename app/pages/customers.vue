@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn, TableRow } from '@nuxt/ui'
 import type { Customer, CustomerDetail, CustomerListMeta, CustomerStatus } from '~/types/api'
-import type { ApiError } from '~/utils/api-error'
 
 definePageMeta({ permission: 'manage-customers' })
 
@@ -17,7 +16,8 @@ const panel = ref<'detail' | 'add' | null>(null)
 const { options: lookupOptions } = useLookups()
 const customerTypes = computed(() => lookupOptions('customer-types', row => row.code !== 'system').map(row => ({ value: row.code, label: row.name })))
 const form = reactive({ type: 'business', name: '', phone: '', tin: '', contact_person: '', address: '' })
-const formError = ref<ApiError | null>(null)
+const { error: formError, run } = useAction()
+const panelOpen = useOpenWhile(panel)
 
 const { data, status, refresh } = await useAsyncData('customers', () => api.get<{ data: Customer[], meta: CustomerListMeta }>('/customers', {
   search: debounced.value || undefined,
@@ -65,26 +65,14 @@ function startAdd() {
 }
 
 async function add() {
-  formError.value = null
-  try {
+  await run(async () => {
     const created = await api.post<Customer>('/customers', form)
     toast.add({ title: `${created.name} added`, description: 'Set a credit limit if they will charge purchases.', color: 'success', icon: 'i-lucide-check' })
     selected.value = await api.get<CustomerDetail>(`/customers/${created.id}`)
     panel.value = 'detail'
     refresh()
-  } catch (caught) {
-    formError.value = caught as ApiError
-  }
+  })
 }
-
-const open_ = computed({
-  get: () => panel.value !== null,
-  set: (value) => {
-    if (!value) {
-      panel.value = null
-    }
-  }
-})
 const totals = computed(() => data.value?.meta.totals)
 </script>
 
@@ -169,7 +157,7 @@ const totals = computed(() => data.value?.meta.totals)
     </div>
 
     <USlideover
-      v-model:open="open_"
+      v-model:open="panelOpen"
       :title="panel === 'add' ? 'Add customer' : selected?.name"
       :ui="{ content: 'max-w-xl', body: 'bg-concrete' }"
     >

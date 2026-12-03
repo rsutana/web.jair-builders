@@ -5,9 +5,7 @@ defineProps<{ sale: Sale | null }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ next: [] }>()
 
-function print(path: string) {
-  window.open(path, '_blank', 'noopener,width=420,height=720')
-}
+const print = usePrintWindow()
 </script>
 
 <template>
@@ -79,7 +77,7 @@ function print(path: string) {
             color="secondary"
             variant="outline"
             size="xl"
-            @click="print(`/print/receipt/${sale.id}`)"
+            @click="print.receipt(sale.id)"
           />
           <UButton
             label="A4 invoice"
@@ -87,7 +85,7 @@ function print(path: string) {
             color="secondary"
             variant="outline"
             size="xl"
-            @click="print(`/print/invoice/${sale.id}`)"
+            @click="print.invoice(sale.id)"
           />
           <UButton
             label="New sale"

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { CustomerDetail, CustomerPayment, CustomerPaymentMethod, PaymentAllocation } from '~/types/api'
-import type { ApiError } from '~/utils/api-error'
 
 const props = defineProps<{ customer: CustomerDetail }>()
 const emit = defineEmits<{ changed: [customer: CustomerDetail] }>()
@@ -14,8 +13,8 @@ const reference = ref('')
 const allocations = ref<PaymentAllocation[]>([])
 const limit = ref('')
 const terms = ref(30)
-const busy = ref(false)
-const error = ref<ApiError | null>(null)
+const { busy, error, run } = useAction()
+const print = usePrintWindow()
 
 watch(() => props.customer.id, () => {
   mode.value = 'view'
@@ -61,39 +60,23 @@ function startLimit() {
 }
 
 async function postPayment() {
-  busy.value = true
-  error.value = null
-  try {
-    const result = await api.post<{ data: CustomerPayment, number: string, customer: CustomerDetail }>(`/customers/${props.customer.id}/payments`, {
-      amount: value.value, method: method.value, reference: reference.value || null
-    })
+  const result = await run(() => api.post<{ data: CustomerPayment, number: string, customer: CustomerDetail }>(`/customers/${props.customer.id}/payments`, {
+    amount: value.value, method: method.value, reference: reference.value || null
+  }))
+  if (result) {
     toast.add({ title: `${result.number} posted`, description: `${result.customer.name} now owes ${peso(result.customer.balance)}.`, color: 'success', icon: 'i-lucide-check' })
     mode.value = 'view'
     emit('changed', result.customer)
-  } catch (caught) {
-    error.value = caught as ApiError
-  } finally {
-    busy.value = false
   }
 }
 
 async function saveLimit() {
-  busy.value = true
-  error.value = null
-  try {
-    const customer = await api.patch<CustomerDetail>(`/customers/${props.customer.id}/credit`, { credit_limit: limitValue.value, terms_days: limitValue.value > 0 ? terms.value : 0 })
+  const customer = await run(() => api.patch<CustomerDetail>(`/customers/${props.customer.id}/credit`, { credit_limit: limitValue.value, terms_days: limitValue.value > 0 ? terms.value : 0 }))
+  if (customer) {
     toast.add({ title: `Credit limit set to ${peso(customer.credit_limit)}`, description: customer.terms_label, color: 'success', icon: 'i-lucide-check' })
     mode.value = 'view'
     emit('changed', customer)
-  } catch (caught) {
-    error.value = caught as ApiError
-  } finally {
-    busy.value = false
   }
-}
-
-function print() {
-  window.open(`/print/statement/${props.customer.id}`, '_blank', 'noopener,width=900,height=900')
 }
 </script>
 
@@ -133,7 +116,7 @@ function print() {
           icon="i-lucide-printer"
           color="neutral"
           variant="outline"
-          @click="print"
+          @click="print.statement(customer.id)"
         />
         <UButton
           label="Credit limit"
