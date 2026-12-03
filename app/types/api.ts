@@ -515,6 +515,8 @@ export interface ReportLibraryItem {
   group: string
   title: string
   periodic: boolean
+  /** Iconify name shown in the report library. */
+  icon: string
 }
 
 /** A row of a lookup table (former enum). Extra columns depend on the list. */

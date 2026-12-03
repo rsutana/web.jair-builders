@@ -110,10 +110,15 @@ function printIt() {
             v-for="item in items"
             :key="item.key"
             :to="`/reports/${item.key}`"
-            class="flex min-h-11 items-center rounded-xl px-3 text-[15px] font-semibold"
+            class="flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-semibold"
             :class="route.params.report === item.key ? 'bg-secondary-500 text-white' : 'text-ink hover:bg-sand'"
             :aria-current="route.params.report === item.key ? 'page' : undefined"
           >
+            <UIcon
+              :name="item.icon"
+              class="size-5 shrink-0"
+              :class="route.params.report === item.key ? 'text-white' : 'text-secondary-500'"
+            />
             {{ item.title }}
           </NuxtLink>
         </div>
