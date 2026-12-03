@@ -61,7 +61,7 @@ function commit() {
             variant="soft"
             icon="i-lucide-triangle-alert"
             :title="`Only ${qty(product.qty_available, product.unit)} in stock.`"
-            :description="auth.isOwner ? 'You can override; it will be logged.' : 'Selling it needs the Owner PIN.'"
+            :description="auth.canApprove ? 'You can override; it will be logged.' : 'Selling it needs the Owner PIN.'"
           />
           <UAlert
             v-if="product.wholesale_price && product.wholesale_min_qty"
@@ -78,7 +78,7 @@ function commit() {
               label="Discount"
             />
             <p class="text-sm text-muted">
-              {{ auth.isOwner ? 'Owner: any discount, logged with the sale.' : `Up to ${limit}% you can give yourself. More needs the Owner PIN.` }}
+              {{ auth.canApprove ? 'Owner: any discount, logged with the sale.' : `Up to ${limit}% you can give yourself. More needs the Owner PIN.` }}
             </p>
           </div>
         </div>

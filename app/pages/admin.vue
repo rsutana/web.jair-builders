@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import type { StoreSettings, User } from '~/types/api'
+import type { LookupName, Role, StoreSettings, User } from '~/types/api'
 import type { ApiError } from '~/utils/api-error'
 
 definePageMeta({ permission: 'manage-settings' })
 
-type Tab = 'users' | 'rules' | 'business' | 'backups'
+type Tab = 'users' | 'roles' | 'rules' | 'business' | 'lists' | 'backups'
 type Draft = Omit<StoreSettings, never>
 
 const api = useApi()
 const toast = useToast()
 const auth = useAuthStore()
 const { settings, load } = useStoreSettings()
+const lookupsApi = useLookups()
+const { lookups, options: lookupOptions } = lookupsApi
+const { data: roles, refresh: refreshRoles } = await useAsyncData('roles', () => api.get<Role[]>('/roles'))
 const tab = ref<Tab>('users')
 const draft = ref<Draft | null>(null)
 const saving = ref(false)
@@ -25,10 +28,36 @@ onMounted(async () => {
 
 const tabs = [
   { value: 'users' as const, label: 'Users' },
+  { value: 'roles' as const, label: 'Roles' },
   { value: 'rules' as const, label: 'Counter rules' },
   { value: 'business' as const, label: 'Business and tax' },
+  { value: 'lists' as const, label: 'Lists' },
   { value: 'backups' as const, label: 'Backups' }
 ]
+
+const editableLists: { name: LookupName, title: string }[] = [
+  { name: 'units', title: 'Units' },
+  { name: 'payment-methods', title: 'Payment methods' },
+  { name: 'refund-methods', title: 'Refund methods' },
+  { name: 'adjustment-reasons', title: 'Stock adjustment reasons' },
+  { name: 'customer-types', title: 'Customer types' },
+  { name: 'document-types', title: 'Document numbering' },
+  { name: 'purchase-order-statuses', title: 'Purchase order statuses' },
+  { name: 'sale-statuses', title: 'Sale statuses' },
+  { name: 'stock-movement-types', title: 'Stock movement types' },
+  { name: 'stock-buckets', title: 'Stock buckets' },
+  { name: 'adjustment-modes', title: 'Adjustment modes' },
+  { name: 'negative-stock-policies', title: 'Negative stock policies' },
+  { name: 'authorization-actions', title: 'Owner PIN actions' }
+]
+
+async function reloadLookups() {
+  await lookupsApi.load(true)
+}
+
+function roleCanApprove(code: string): boolean {
+  return roles.value?.find(role => role.code === code)?.permissions.includes('authorize-overrides') ?? false
+}
 
 const changed = computed(() => {
   if (!draft.value || !settings.value) return {}
@@ -60,26 +89,27 @@ function discard() {
 }
 
 const limitOptions = [0, 3, 5, 10].map(v => ({ value: v, label: v ? `${v}%` : 'None' }))
-const negOptions = [
-  { value: 'override' as const, label: 'Block, Owner can override', sub: 'Recommended. Override needs PIN and a reason.' },
-  { value: 'block' as const, label: 'Always block', sub: 'Nobody can sell below zero' }
-]
+const negOptions = computed(() => lookupOptions('negative-stock-policies').map(row => ({ value: row.code, label: row.name, sub: row.description ?? undefined })))
 const returnOptions = [3, 7, 14].map(d => ({ value: d, label: `${d} days` }))
-const pinRules: { key: keyof StoreSettings, label: string, sub: string }[] = [
-  { key: 'is_pin_required_discount', label: 'Discount above the clerk limit', sub: 'Line or whole-sale discount' },
-  { key: 'is_pin_required_below_min_price', label: 'Price below the product minimum', sub: 'Set per product' },
-  { key: 'is_pin_required_over_stock', label: 'Selling more than is in stock', sub: 'Product is flagged for review' },
-  { key: 'is_pin_required_void', label: 'Voiding a sale', sub: 'Clerks can only void same-day sales' },
-  { key: 'is_pin_required_refund', label: 'Completing a refund', sub: 'Any amount' },
-  { key: 'is_pin_required_late_return', label: 'Returns after the return window', sub: 'Window set below' }
-]
+const pinRules = computed(() => lookupOptions('authorization-actions'))
+
+async function togglePinRule(code: string, value: boolean) {
+  try {
+    await api.patch(`/lookups/authorization-actions/${code}`, { is_pin_required: value })
+    await reloadLookups()
+    toast.add({ title: value ? 'Owner PIN now required' : 'Owner PIN no longer required', color: 'neutral' })
+  } catch (caught) {
+    toast.add({ title: (caught as ApiError).message, color: 'error' })
+  }
+}
 
 const vatOptions = [{ value: true, label: 'VAT-registered', sub: '12% VAT on sales' }, { value: false, label: 'Non-VAT', sub: 'No VAT line on receipts' }]
 const inclOptions = [{ value: false, label: 'VAT-exclusive', sub: 'VAT added on top of prices' }, { value: true, label: 'VAT-inclusive', sub: 'Prices already include VAT' }]
 
 // Users
 const adding = ref(false)
-const newUser = reactive({ name: '', username: '', email: '', role: 'clerk' as 'clerk' | 'owner', pin: '' })
+const newUser = reactive({ name: '', username: '', email: '', role: 'clerk', pin: '' })
+const roleOptions = computed(() => (roles.value ?? []).filter(role => role.is_active).map(role => ({ value: role.code, label: role.name, sub: role.description ?? undefined })))
 const userError = ref<ApiError | null>(null)
 const secret = ref<{ name: string, password: string } | null>(null)
 const pinFor = ref<User | null>(null)
@@ -88,7 +118,7 @@ const pinValue = ref('')
 async function addUser() {
   userError.value = null
   try {
-    const result = await api.post<{ data: User, temporary_password: string }>('/users', { ...newUser, email: newUser.email || null, pin: newUser.role === 'owner' ? newUser.pin : null })
+    const result = await api.post<{ data: User, temporary_password: string }>('/users', { ...newUser, email: newUser.email || null, pin: roleCanApprove(newUser.role) ? newUser.pin : null })
     secret.value = { name: result.data.name, password: result.temporary_password }
     adding.value = false
     Object.assign(newUser, { name: '', username: '', email: '', role: 'clerk', pin: '' })
@@ -202,7 +232,7 @@ const pinOpen = computed({
           />
         </UFormField>
         <UFormField
-          v-if="newUser.role === 'owner'"
+          v-if="roleCanApprove(newUser.role)"
           label="Owner PIN (4 digits)"
           :error="userError?.field('pin')"
         >
@@ -217,7 +247,7 @@ const pinOpen = computed({
         <div class="sm:col-span-2">
           <UiChipGroup
             v-model="newUser.role"
-            :options="[{ value: 'clerk', label: 'Sales Clerk', sub: 'POS, sales, returns' }, { value: 'owner', label: 'Owner / Admin', sub: 'Everything' }]"
+            :options="roleOptions"
             look="tile"
             label="Role"
           />
@@ -252,8 +282,8 @@ const pinOpen = computed({
           <div class="flex min-w-0 flex-1 flex-col">
             <span class="font-semibold">{{ user.name }} <UBadge
               :label="user.role_label"
-              :color="user.role === 'owner' ? 'secondary' : 'neutral'"
-              :variant="user.role === 'owner' ? 'solid' : 'soft'"
+              :color="roleCanApprove(user.role) ? 'secondary' : 'neutral'"
+              :variant="roleCanApprove(user.role) ? 'solid' : 'soft'"
               class="ms-1"
             /></span>
             <span class="text-sm text-muted">{{ user.email ?? user.username }} · {{ user.is_active ? (user.last_login_at ? `Signed in ${when(user.last_login_at)}` : 'Never signed in') : 'Deactivated' }}</span>
@@ -265,7 +295,7 @@ const pinOpen = computed({
             @click="resetPassword(user)"
           />
           <UButton
-            v-if="user.role === 'owner'"
+            v-if="roleCanApprove(user.role)"
             label="Set PIN"
             color="neutral"
             variant="outline"
@@ -280,6 +310,25 @@ const pinOpen = computed({
           />
         </div>
       </div>
+    </template>
+
+    <AdminRoleEditor
+      v-else-if="tab === 'roles'"
+      @changed="() => { refreshRoles(); refreshUsers(); reloadLookups() }"
+    />
+
+    <template v-else-if="tab === 'lists' && lookups">
+      <p class="text-muted">
+        Rename entries, change their order, add your own where a list allows it, or turn entries off. Entries marked “system” are used by the app: their code and behavior stay fixed.
+      </p>
+      <AdminListEditor
+        v-for="item in editableLists"
+        :key="item.name"
+        :name="item.name"
+        :title="item.title"
+        :list="lookups[item.name]"
+        @changed="reloadLookups"
+      />
     </template>
 
     <template v-else-if="tab === 'rules' && draft">
@@ -299,18 +348,19 @@ const pinOpen = computed({
         </h2>
         <div
           v-for="rule in pinRules"
-          :key="rule.key"
+          :key="rule.code"
           class="flex min-h-14 items-center justify-between gap-3 border-b border-muted py-2"
         >
           <span class="flex flex-col">
-            <span class="font-semibold">{{ rule.label }}</span>
-            <span class="text-sm text-muted">{{ rule.sub }}</span>
+            <span class="font-semibold">{{ rule.name }}</span>
+            <span class="text-sm text-muted">{{ rule.description }}</span>
           </span>
           <USwitch
-            v-model="(draft[rule.key] as boolean)"
+            :model-value="rule.is_pin_required"
             size="xl"
             color="success"
-            :aria-label="rule.label"
+            :aria-label="rule.name"
+            @update:model-value="(value: boolean) => togglePinRule(rule.code, value)"
           />
         </div>
       </section>
@@ -458,7 +508,7 @@ const pinOpen = computed({
     </template>
 
     <div
-      v-if="dirtyCount && tab !== 'users' && tab !== 'backups'"
+      v-if="dirtyCount && (tab === 'rules' || tab === 'business')"
       class="sticky bottom-0 flex items-center gap-3 rounded-2xl bg-secondary-500 p-4 text-white shadow-lg"
     >
       <span class="flex-1 font-semibold">{{ dirtyCount }} unsaved change(s)</span>

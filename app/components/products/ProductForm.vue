@@ -18,7 +18,11 @@ const error = ref<ApiError | null>(null)
 
 const categoryItems = computed(() => categories.value.map(c => ({ label: c.name, value: c.id })))
 const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, value: s.id })))
-const unitItems = UNITS.map(unit => ({ label: unit, value: unit }))
+const { options } = useLookups()
+const unitItems = computed(() => options('units').map(unit => ({ label: unit.name, value: unit.code })))
+watch(() => form.unit, (code) => {
+  form.is_decimal_qty = options('units').find(unit => unit.code === code)?.allows_decimal ?? form.is_decimal_qty
+})
 
 const live = computed(() => {
   const price = Number.parseFloat(form.price)

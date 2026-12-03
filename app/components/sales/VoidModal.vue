@@ -8,7 +8,6 @@ const emit = defineEmits<{ voided: [sale: Sale, number: string] }>()
 
 const api = useApi()
 const auth = useAuthStore()
-const { settings } = useStoreSettings()
 const reason = ref<string | null>(null)
 const pinOpen = ref(false)
 const busy = ref(false)
@@ -22,7 +21,8 @@ watch(open, (value) => {
 })
 
 const reasons = ['Wrong items rung up', 'Customer cancelled', 'Duplicate sale', 'Payment failed'].map(label => ({ value: label, label }))
-const needsPin = computed(() => !auth.isOwner && (settings.value?.is_pin_required_void ?? true))
+const { find } = useLookups()
+const needsPin = computed(() => !auth.canApprove && (find('authorization-actions', 'void')?.is_pin_required ?? true))
 const requirement = computed<RequiredAuthorization[]>(() => [{
   action: 'void',
   action_label: 'Void',
@@ -73,7 +73,7 @@ async function post(granted: OwnerAuthorization[]) {
           label="Void reason"
         />
         <p class="text-sm text-muted">
-          {{ auth.isOwner ? 'Logged with your name and the reason.' : 'Clerks can void same-day sales only, with the Owner PIN.' }}
+          {{ auth.canApprove ? 'Logged with your name and the reason.' : 'Clerks can void same-day sales only, with the Owner PIN.' }}
         </p>
         <UAlert
           v-if="error"

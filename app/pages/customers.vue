@@ -14,7 +14,9 @@ const debounced = refDebounced(search, 250)
 const filter = ref<Filter>('all')
 const selected = ref<CustomerDetail | null>(null)
 const panel = ref<'detail' | 'add' | null>(null)
-const form = reactive({ type: 'business' as 'business' | 'individual', name: '', phone: '', tin: '', contact_person: '', address: '' })
+const { options: lookupOptions } = useLookups()
+const customerTypes = computed(() => lookupOptions('customer-types', row => row.code !== 'system').map(row => ({ value: row.code, label: row.name })))
+const form = reactive({ type: 'business', name: '', phone: '', tin: '', contact_person: '', address: '' })
 const formError = ref<ApiError | null>(null)
 
 const { data, status, refresh } = await useAsyncData('customers', () => api.get<{ data: Customer[], meta: CustomerListMeta }>('/customers', {
@@ -180,7 +182,7 @@ const totals = computed(() => data.value?.meta.totals)
         >
           <UiChipGroup
             v-model="form.type"
-            :options="[{ value: 'business', label: 'Business' }, { value: 'individual', label: 'Individual' }]"
+            :options="customerTypes"
             look="tile"
             label="Customer type"
           />

@@ -7,6 +7,7 @@ const emit = defineEmits<{ paid: [sale: Sale] }>()
 
 const pos = usePosStore()
 const api = useApi()
+const { options } = useLookups()
 const method = ref<PaymentMethod>('cash')
 const received = ref('')
 const reference = ref('')
@@ -16,10 +17,13 @@ const error = ref<ApiError | null>(null)
 
 const total = computed(() => pos.quote?.total ?? 0)
 const customer = computed(() => pos.customer)
+const posMethods = computed(() => options('payment-methods', row => row.is_pos))
+const selected = computed(() => posMethods.value.find(row => row.code === method.value))
+const behavior = computed(() => selected.value?.behavior ?? 'cash')
 
 watch(open, (value) => {
   if (value) {
-    method.value = 'cash'
+    method.value = posMethods.value.find(row => row.behavior === 'cash')?.code ?? posMethods.value[0]?.code ?? 'cash'
     received.value = ''
     reference.value = ''
     error.value = null
@@ -32,18 +36,21 @@ watch(method, () => {
   error.value = null
 })
 
-const methods = computed(() => [
-  { value: 'cash' as const, label: 'Cash', sub: 'Keypad and change' },
-  { value: 'ewallet' as const, label: 'GCash / Maya', sub: 'Enter reference no.' },
-  { value: 'card' as const, label: 'Card', sub: 'Enter approval code' },
-  {
-    value: 'account' as const,
-    label: 'Charge to account',
-    sub: customer.value?.has_credit ? `Available ${peso(customer.value.available_credit)}` : 'Pick a business customer',
-    disabled: !customer.value?.has_credit || customer.value.available_credit < total.value
+const methods = computed(() => posMethods.value.map((row) => {
+  if (row.behavior === 'account') {
+    return {
+      value: row.code,
+      label: row.name,
+      sub: customer.value?.has_credit ? `Available ${peso(customer.value.available_credit)}` : 'Pick a business customer',
+      disabled: !customer.value?.has_credit || customer.value.available_credit < total.value
+    }
   }
-])
 
+  return { value: row.code, label: row.name, sub: row.behavior === 'cash' ? 'Keypad and change' : `Enter ${(row.reference_label ?? 'reference no.').toLowerCase()}` }
+}))
+
+const minReference = computed(() => Math.max(1, selected.value?.min_reference_length ?? 1))
+const referenceLabel = computed(() => selected.value?.reference_label ?? 'Reference no.')
 const cash = computed(() => Number.parseFloat(received.value) || 0)
 const change = computed(() => cash.value - total.value)
 const quick = computed(() => {
@@ -53,10 +60,9 @@ const quick = computed(() => {
 })
 
 const canComplete = computed(() => {
-  switch (method.value) {
+  switch (behavior.value) {
     case 'cash': return cash.value >= total.value
-    case 'ewallet': return reference.value.length >= 6
-    case 'card': return reference.value.length >= 4
+    case 'reference': return reference.value.length >= minReference.value
     case 'account': return !!customer.value?.has_credit && customer.value.available_credit >= total.value
   }
 
@@ -64,16 +70,16 @@ const canComplete = computed(() => {
 })
 const completeLabel = computed(() => {
   if (canComplete.value) return `Complete sale · ${peso(total.value)}`
-  if (method.value === 'cash') return 'Enter cash received'
-  if (method.value === 'account') return 'Not enough credit'
+  if (behavior.value === 'cash') return 'Enter cash received'
+  if (behavior.value === 'account') return 'Not enough credit'
 
-  return `Enter the ${method.value === 'card' ? 'approval code' : 'reference no.'}`
+  return `Enter the ${referenceLabel.value.toLowerCase()}`
 })
 
 const keypadBuffer = computed({
-  get: () => method.value === 'cash' ? received.value : reference.value,
+  get: () => behavior.value === 'cash' ? received.value : reference.value,
   set: (value: string) => {
-    if (method.value === 'cash') {
+    if (behavior.value === 'cash') {
       received.value = value
     } else {
       reference.value = value
@@ -92,8 +98,8 @@ async function complete() {
       customer_id: pos.customer.id,
       lines: pos.payload,
       payment_method: method.value,
-      amount_received: method.value === 'cash' ? cash.value : null,
-      payment_reference: method.value === 'ewallet' || method.value === 'card' ? reference.value : null,
+      amount_received: behavior.value === 'cash' ? cash.value : null,
+      payment_reference: behavior.value === 'reference' ? reference.value : null,
       authorization_ids: pos.authorizations.map(auth => auth.id)
     }, { 'Idempotency-Key': idempotencyKey.value })
     open.value = false
@@ -123,7 +129,7 @@ async function complete() {
             label="Payment method"
           />
 
-          <template v-if="method === 'cash'">
+          <template v-if="behavior === 'cash'">
             <div class="grid grid-cols-2 gap-3">
               <div class="rounded-2xl bg-default p-4 ring-2 ring-secondary-500">
                 <div class="text-sm font-semibold text-muted">
@@ -158,19 +164,17 @@ async function complete() {
             </div>
           </template>
 
-          <template v-else-if="method === 'ewallet' || method === 'card'">
+          <template v-else-if="behavior === 'reference'">
             <div class="rounded-2xl bg-default p-4 ring-2 ring-secondary-500">
               <div class="text-sm font-semibold text-muted">
-                {{ method === 'card' ? 'Approval code' : 'Reference no.' }}
+                {{ referenceLabel }}
               </div>
               <div class="font-display text-3xl font-extrabold tracking-widest">
                 {{ reference || '—' }}
               </div>
             </div>
             <p class="text-sm text-muted">
-              {{ method === 'card'
-                ? 'Take the approval code from the card terminal slip (at least 4 digits).'
-                : 'Ask the customer to show the GCash or Maya confirmation and type the last digits of the reference (at least 6).' }}
+              Type the {{ referenceLabel.toLowerCase() }} from the {{ selected?.name }} confirmation or slip (at least {{ minReference }} digits).
             </p>
           </template>
 
@@ -222,11 +226,11 @@ async function complete() {
         </div>
 
         <UiTouchKeypad
-          v-if="method !== 'account'"
+          v-if="behavior !== 'account'"
           v-model="keypadBuffer"
-          :allow-decimal="method === 'cash'"
+          :allow-decimal="behavior === 'cash'"
           :decimals="2"
-          :max-length="method === 'cash' ? 9 : 12"
+          :max-length="behavior === 'cash' ? 9 : 20"
         />
       </div>
     </template>

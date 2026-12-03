@@ -75,7 +75,7 @@ function onSaved() {
             <span class="font-display text-lg font-bold">{{ order.number }}</span>
             <UBadge
               :label="order.status_label"
-              :color="STATUS[order.status]"
+              :color="STATUS[order.status] ?? 'neutral'"
               variant="soft"
             />
           </div>

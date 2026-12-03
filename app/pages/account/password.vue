@@ -82,7 +82,7 @@ async function submit() {
       />
     </UFormField>
     <UFormField
-      v-if="auth.isOwner"
+      v-if="auth.canApprove"
       label="Owner PIN (4 digits)"
       help="Clerks ask for this PIN on discounts, voids and refunds. Leave empty to keep the current PIN."
       size="xl"

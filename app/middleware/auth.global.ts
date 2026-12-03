@@ -22,6 +22,8 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return to.meta.public ? undefined : navigateTo({ path: '/login', query: to.fullPath !== '/' ? { redirect: to.fullPath } : {} })
   }
 
+  await useLookups().load().catch(() => null)
+
   if (to.meta.guestOnly || to.path === '/') {
     return navigateTo(auth.landingRoute())
   }

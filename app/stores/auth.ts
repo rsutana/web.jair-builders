@@ -5,16 +5,17 @@ export const useAuthStore = defineStore('auth', () => {
   const user = ref<User | null>(null)
   const loaded = ref(false)
 
-  const isOwner = computed(() => user.value?.role === 'owner')
+  /** Can approve overrides with their own PIN (their own overrides are self-approved). */
+  const canApprove = computed(() => can('authorize-overrides'))
   const isSignedIn = computed(() => user.value !== null)
 
   function can(permission: Permission): boolean {
     return user.value?.permissions?.includes(permission) ?? false
   }
 
-  /** Clerks start on the POS, Owners on the dashboard. */
+  /** People who see reports start on the dashboard; everyone else on the POS. */
   function landingRoute(): string {
-    return isOwner.value ? '/dashboard' : '/pos'
+    return can('view-reports') ? '/dashboard' : '/pos'
   }
 
   async function fetchMe(): Promise<User | null> {
@@ -55,5 +56,5 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = next
   }
 
-  return { user, loaded, isOwner, isSignedIn, can, landingRoute, fetchMe, login, logout, clear, setUser }
+  return { user, loaded, canApprove, isSignedIn, can, landingRoute, fetchMe, login, logout, clear, setUser }
 })

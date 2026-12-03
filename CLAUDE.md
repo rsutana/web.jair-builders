@@ -17,7 +17,7 @@ Design source and phases: see `../CLAUDE.md`. Load the `nuxt-ui` skill before UI
 
 ## Auth + routing
 
-- `app/stores/auth.ts` (Pinia): `user`, `isOwner`, `can()`, `landingRoute()` (clerk → `/pos`, owner → `/dashboard`).
+- `app/stores/auth.ts` (Pinia): `user`, `can()`, `canApprove` (`authorize-overrides`), `landingRoute()` (`view-reports` → `/dashboard`, else `/pos`). Never branch on role codes; roles are editable data.
 - `app/middleware/auth.global.ts` reads page meta: `public`, `guestOnly`, `permission`. Users with `must_change_password` are sent to `/account/password`.
 - Layouts: `default` (back office: `UDashboardGroup` + steel `UDashboardSidebar`), `counter` (full-screen POS/Sales; pages use `layout: false` + `<NuxtLayout name="counter">`), `auth` (steel side panel).
 - Back-office pages wrap content in `<AppPagePanel title>` (navbar, optional `#toolbar`, `#actions`).
@@ -33,7 +33,8 @@ Design source and phases: see `../CLAUDE.md`. Load the `nuxt-ui` skill before UI
 ## Shared UI
 
 - `UiTouchKeypad` (v-model text buffer; `allow-decimal`, `extra='00'|'±'`; logic in `utils/keypad.ts` `pressKey()`), `UiChipGroup` (pill filters with counts, or `look="tile"` choice grids), `UiStockBadge`, `UiRestricted` (cost for owners, "Restricted" otherwise), `UiStatTile`.
-- `useCatalog()` caches categories + suppliers; `UNITS` lists the sell units. `useStoreSettings()` caches `GET /store` (business details, counter rules).
+- `useCatalog()` caches categories + suppliers. **All option lists come from `useLookups()`** (`GET /lookups`, loaded by the auth middleware): `options('units')`, `options('payment-methods', r => r.is_pos)`, `label('payment-methods', code)`, `find(...)`. Never hardcode units, methods, reasons, statuses or types; drive behavior from row flags (`behavior`, `min_reference_length`, `reference_label`, `is_pin_required`, `allows_decimal`). Codes are plain `string`s in `types/api.ts`.
+- Admin → **Roles** (`AdminRoleEditor`, `/roles`) and **Lists** (`AdminListEditor`, generic editor for every lookup via `/lookups/{list}`); PIN rules toggle `authorization-actions` rows directly. `useStoreSettings()` caches `GET /store` (business details, counter rules).
 - `AppOwnerPinModal`: lists `RequiredAuthorization`s, reason chips (or `preset-reason`), 4-dot PIN pad; one PIN posts one `POST /authorizations` per requirement and emits the granted authorizations. `utils/authorizations.ts` `uncovered()` mirrors the server matcher for UX.
 - POS cart lives in `stores/pos.ts`: every change is re-quoted by the server; a change needing the PIN stays `pending` and rolls back on cancel. Sales are posted with an `Idempotency-Key` generated when the pay sheet opens.
 - Print views: `/print/receipt/:id` (80 mm, `?reprint=1`) and `/print/invoice/:id` (A4) open in a new window and call `window.print()`.

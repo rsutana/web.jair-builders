@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import type { ActionResult, GoodsReceipt, Paginated, Product, PurchaseOrder, ReceiptPreview } from '~/types/api'
-import type { ApiError } from '~/utils/api-error'
+import type { ActionResult, GoodsReceipt, Product, PurchaseOrder, ReceiptPreview } from '~/types/api'
 
 definePageMeta({ permission: 'manage-purchasing' })
 
@@ -32,10 +31,8 @@ const freight = ref('0')
 const lines = ref<CountLine[]>([])
 const preview = ref<ReceiptPreview | null>(null)
 const receipt = ref<GoodsReceipt | null>(null)
-const busy = ref(false)
-const error = ref<ApiError | null>(null)
-const productSearch = ref('')
-const productResults = ref<Product[]>([])
+const { busy, error, run } = useAction()
+const { term: productSearch, results: productResults, clear: clearSearch } = useProductSearch()
 
 onMounted(async () => {
   if (isDirect) {
@@ -59,15 +56,11 @@ onMounted(async () => {
   }))
 })
 
-watchDebounced(productSearch, async (term) => {
-  productResults.value = term.trim() ? (await api.get<Paginated<Product>>('/products', { search: term, per_page: 8 })).data : []
-}, { debounce: 250 })
-
 function addProduct(product: Product) {
   if (!lines.value.some(line => line.product_id === product.id)) {
     lines.value.push({ key: `p-${product.id}`, purchase_order_line_id: null, product_id: product.id, name: product.name, unit: product.unit, is_decimal_qty: product.is_decimal_qty, ordered: null, outstanding: null, unit_cost: product.average_cost ?? 0, good: 0, damaged: 0 })
   }
-  productSearch.value = ''
+  clearSearch()
 }
 
 function flag(line: CountLine): { label: string, color: 'neutral' | 'warning' | 'error' | 'success' } {
@@ -107,29 +100,19 @@ async function toReview() {
 
     return
   }
-  busy.value = true
-  try {
-    preview.value = await api.post<ReceiptPreview>(endpoint.value, payload(true))
+  const checked = await run(() => api.post<ReceiptPreview>(endpoint.value, payload(true)))
+  if (checked) {
+    preview.value = checked
     step.value = 'review'
-  } catch (caught) {
-    error.value = caught as ApiError
-  } finally {
-    busy.value = false
   }
 }
 
 async function post() {
-  busy.value = true
-  error.value = null
-  try {
-    const result = await api.post<ActionResult<GoodsReceipt>>(endpoint.value, payload(false))
+  const result = await run(() => api.post<ActionResult<GoodsReceipt>>(endpoint.value, payload(false)))
+  if (result) {
     receipt.value = result.data
     step.value = 'done'
     toast.add({ title: `${result.number} posted`, description: 'Stock and average costs are updated.', color: 'success', icon: 'i-lucide-check' })
-  } catch (caught) {
-    error.value = caught as ApiError
-  } finally {
-    busy.value = false
   }
 }
 

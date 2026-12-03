@@ -16,18 +16,9 @@ const confirming = ref(false)
 const posting = ref(false)
 const error = ref<ApiError | null>(null)
 
-const reasons: { value: AdjustmentReason, label: string }[] = [
-  { value: 'damaged', label: 'Damaged' },
-  { value: 'expired', label: 'Expired' },
-  { value: 'theft_or_loss', label: 'Theft or loss' },
-  { value: 'count_correction', label: 'Count correction' },
-  { value: 'found_stock', label: 'Found stock' },
-  { value: 'opening_balance', label: 'Opening balance' }
-]
-const modes = [
-  { value: 'count' as const, label: 'Counted quantity' },
-  { value: 'delta' as const, label: 'Adjust by ±' }
-]
+const { options } = useLookups()
+const reasons = computed(() => options('adjustment-reasons').map(row => ({ value: row.code as AdjustmentReason, label: row.name })))
+const modes = computed(() => options('adjustment-modes').map(row => ({ value: row.code as AdjustmentMode, label: row.name })))
 
 watch([mode, buffer, sign, reason], () => {
   confirming.value = false

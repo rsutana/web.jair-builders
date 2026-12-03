@@ -13,7 +13,7 @@ const debounced = refDebounced(search, 250)
 const customers = ref<Customer[]>([])
 const loading = ref(false)
 const adding = ref(false)
-const form = reactive({ name: '', phone: '', type: 'individual' as 'individual' | 'business' })
+const form = reactive({ name: '', phone: '', type: 'individual' })
 const error = ref<ApiError | null>(null)
 
 async function load() {
@@ -34,7 +34,8 @@ watch(open, (value) => {
 })
 watch(debounced, load)
 
-const types = [{ value: 'individual' as const, label: 'Individual' }, { value: 'business' as const, label: 'Business' }]
+const { options } = useLookups()
+const types = computed(() => options('customer-types', row => row.code !== 'system').map(row => ({ value: row.code, label: row.name })))
 
 function pick(customer: Customer) {
   emit('pick', customer)

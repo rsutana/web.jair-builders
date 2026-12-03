@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import type { Paginated, Product, PurchaseOrder, ReorderSuggestion } from '~/types/api'
-import type { ApiError } from '~/utils/api-error'
+import type { Product, PurchaseOrder, ReorderSuggestion } from '~/types/api'
 
 const emit = defineEmits<{ saved: [order: PurchaseOrder], cancel: [] }>()
 
@@ -12,20 +11,15 @@ const dueDate = ref('')
 const notes = ref('')
 const lines = ref<{ product: Product, qty: string, cost: string }[]>([])
 const suggestions = ref<ReorderSuggestion[]>([])
-const productSearch = ref('')
-const productResults = ref<Product[]>([])
-const saving = ref<'draft' | 'ordered' | null>(null)
-const error = ref<ApiError | null>(null)
+const { term: productSearch, results: productResults, clear: clearSearch } = useProductSearch()
+const { busy, error, run } = useAction()
+const savingAs = ref<'draft' | 'ordered' | null>(null)
 
 onMounted(load)
 
 watch(supplierId, async (id) => {
   suggestions.value = id ? (await api.get<{ data: ReorderSuggestion[] }>('/purchase-orders/suggestions', { supplier_id: id })).data : []
 })
-
-watchDebounced(productSearch, async (term) => {
-  productResults.value = term.trim() ? (await api.get<Paginated<Product>>('/products', { search: term, per_page: 8 })).data : []
-}, { debounce: 250 })
 
 const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, value: s.id })))
 const total = computed(() => lines.value.reduce((sum, line) => sum + (Number.parseFloat(line.qty) || 0) * (Number.parseFloat(line.cost) || 0), 0))
@@ -35,26 +29,21 @@ function add(product: Product, suggested?: number) {
     return
   }
   lines.value.push({ product, qty: suggested ? qtyNumber(suggested) : '', cost: product.average_cost != null ? String(product.average_cost) : '' })
-  productSearch.value = ''
+  clearSearch()
 }
 
 async function save(status: 'draft' | 'ordered') {
-  saving.value = status
-  error.value = null
-  try {
-    const order = await api.post<PurchaseOrder>('/purchase-orders', {
-      supplier_id: supplierId.value,
-      status,
-      due_date: dueDate.value || null,
-      notes: notes.value || null,
-      lines: lines.value.map(line => ({ product_id: line.product.id, qty_ordered: Number.parseFloat(line.qty), unit_cost: Number.parseFloat(line.cost) }))
-    })
+  savingAs.value = status
+  const order = await run(() => api.post<PurchaseOrder>('/purchase-orders', {
+    supplier_id: supplierId.value,
+    status,
+    due_date: dueDate.value || null,
+    notes: notes.value || null,
+    lines: lines.value.map(line => ({ product_id: line.product.id, qty_ordered: Number.parseFloat(line.qty), unit_cost: Number.parseFloat(line.cost) }))
+  }))
+  if (order) {
     toast.add({ title: `${order.number} ${status === 'draft' ? 'saved as draft' : 'ordered'}`, description: 'Stock changes only when goods are received.', color: 'success', icon: 'i-lucide-check' })
     emit('saved', order)
-  } catch (caught) {
-    error.value = caught as ApiError
-  } finally {
-    saving.value = null
   }
 }
 </script>
@@ -197,14 +186,14 @@ async function save(status: 'draft' | 'ordered') {
         label="Save draft"
         color="secondary"
         variant="outline"
-        :loading="saving === 'draft'"
+        :loading="busy && savingAs === 'draft'"
         :disabled="!supplierId || !lines.length"
         @click="save('draft')"
       />
       <UButton
         label="Mark ordered"
         color="primary"
-        :loading="saving === 'ordered'"
+        :loading="busy && savingAs === 'ordered'"
         :disabled="!supplierId || !lines.length"
         @click="save('ordered')"
       />

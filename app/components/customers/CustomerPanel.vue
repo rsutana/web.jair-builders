@@ -28,12 +28,10 @@ const tiles = computed(() => [
   { label: 'Available', value: peso(props.customer.available_credit), tone: props.customer.available_credit < (props.customer.credit_limit ?? 0) * 0.1 ? 'error' as const : 'success' as const }
 ])
 
-const methods = [
-  { value: 'cash' as const, label: 'Cash' },
-  { value: 'ewallet' as const, label: 'GCash / Maya' },
-  { value: 'check' as const, label: 'Check' },
-  { value: 'bank' as const, label: 'Bank transfer' }
-]
+const { options } = useLookups()
+const methodRows = computed(() => options('payment-methods', row => row.is_account_payment))
+const methods = computed(() => methodRows.value.map(row => ({ value: row.code, label: row.name })))
+const methodRow = computed(() => methodRows.value.find(row => row.code === method.value))
 const termOptions = [7, 15, 30, 60].map(days => ({ value: days, label: `Net ${days}` }))
 const value = computed(() => Number.parseFloat(amount.value) || 0)
 const tooMuch = computed(() => value.value > (props.customer.balance ?? 0) + 0.001)
@@ -235,8 +233,8 @@ function print() {
         label="Payment method"
       />
       <UFormField
-        v-if="method !== 'cash'"
-        :label="method === 'check' ? 'Bank and check no.' : 'Reference no.'"
+        v-if="methodRow?.behavior === 'reference'"
+        :label="methodRow.reference_label ?? 'Reference no.'"
       >
         <UInput
           v-model="reference"

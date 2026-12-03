@@ -67,7 +67,7 @@ export const usePosStore = defineStore('pos', () => {
 
       if (missing.length) {
         pending.value = { previous, requirements: missing }
-      } else if (!result.needs_pin && result.required_authorizations.length && useAuthStore().isOwner) {
+      } else if (!result.needs_pin && result.required_authorizations.length && useAuthStore().canApprove) {
         notice.value = { text: 'Owner override applied. It will be logged with the sale.', tone: 'info' }
       }
     } catch (caught) {

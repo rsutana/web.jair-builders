@@ -1,6 +1,4 @@
-import type { Category, Supplier, Unit } from '~/types/api'
-
-export const UNITS: Unit[] = ['piece', 'bag', 'box', 'can', 'kilo', 'length', 'meter', 'roll', 'sheet']
+import type { Category, Supplier } from '~/types/api'
 
 /** Categories and suppliers, fetched once per session. */
 export function useCatalog() {

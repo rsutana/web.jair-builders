@@ -13,7 +13,7 @@ const auth = useAuthStore()
       <div class="ms-auto flex items-center gap-2">
         <slot name="actions" />
         <UButton
-          v-if="auth.isOwner"
+          v-if="auth.can('view-reports')"
           to="/dashboard"
           icon="i-lucide-layout-dashboard"
           label="Back office"

@@ -9,7 +9,11 @@ const api = useApi()
 const auth = useAuthStore()
 const quantities = reactive<Record<number, { good: number, damaged: number }>>({})
 const reason = ref<string | null>(null)
-const method = ref<RefundMethod>(props.sale.payment_method === 'account' ? 'credit' : 'cash')
+const { options, find } = useLookups()
+const isChargeSale = computed(() => find('payment-methods', props.sale.payment_method)?.behavior === 'account')
+const methods = computed(() => options('refund-methods', row => row.behavior !== 'credit' || isChargeSale.value)
+  .map(row => ({ value: row.code, label: row.name })))
+const method = ref<RefundMethod>(options('refund-methods', row => row.behavior === (isChargeSale.value ? 'credit' : 'cash'))[0]?.code ?? 'cash')
 const preview = ref<ReturnPreview | null>(null)
 const pinOpen = ref(false)
 const posting = ref(false)
@@ -21,11 +25,6 @@ for (const line of returnable.value) {
 }
 
 const reasons = ['Over-ordered', 'Wrong item', 'Defective', 'Damaged on handling'].map(label => ({ value: label, label }))
-const methods = computed(() => [
-  { value: 'cash' as const, label: 'Cash' },
-  { value: 'original' as const, label: 'Original method' },
-  ...(props.sale.payment_method === 'account' ? [{ value: 'credit' as const, label: 'Credit to account' }] : [])
-])
 
 const lines = computed(() => Object.entries(quantities)
   .filter(([, q]) => q.good + q.damaged > 0)
@@ -195,7 +194,7 @@ async function post(granted: OwnerAuthorization[]) {
       @authorized="post"
     />
     <span
-      v-if="auth.isOwner"
+      v-if="auth.canApprove"
       class="sr-only"
     >Owner refunds are logged with your name.</span>
   </div>

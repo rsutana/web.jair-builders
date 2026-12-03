@@ -3,12 +3,11 @@
  * Money arrives as numbers in pesos; quantities as numbers with a `unit`.
  */
 
-export type UserRole = 'owner' | 'clerk'
+/** Role code from the `roles` table (owner, clerk, or any role the Owner adds). */
+export type UserRole = string
 
-export type Permission
-  = | 'use-pos' | 'view-own-sales' | 'create-returns' | 'quick-add-customers'
-    | 'view-all-sales' | 'view-cost' | 'manage-products' | 'manage-stock' | 'manage-purchasing'
-    | 'manage-customers' | 'view-reports' | 'manage-users' | 'manage-settings' | 'authorize-overrides'
+/** Permission code from the `permissions` table. */
+export type Permission = string
 
 export interface User {
   id: number
@@ -25,8 +24,8 @@ export interface User {
   permissions?: Permission[]
 }
 
-export type AuthorizationAction
-  = | 'discount_over_limit' | 'below_min_price' | 'over_stock' | 'void' | 'refund' | 'late_return'
+/** Code from `authorization_actions`. */
+export type AuthorizationAction = string
 
 export interface AuthorizationContext {
   product_id?: number
@@ -71,7 +70,8 @@ export interface ActionResult<T> {
   number: string
 }
 
-export type Unit = 'piece' | 'bag' | 'box' | 'can' | 'kilo' | 'length' | 'meter' | 'roll' | 'sheet'
+/** Code from the `units` table. */
+export type Unit = string
 export type StockStatus = 'in_stock' | 'low' | 'out' | 'new'
 
 export interface Category {
@@ -140,8 +140,8 @@ export interface ProductListMeta {
   stock_value: number | null
 }
 
-export type AdjustmentMode = 'count' | 'delta'
-export type AdjustmentReason = 'damaged' | 'expired' | 'theft_or_loss' | 'count_correction' | 'found_stock' | 'opening_balance'
+export type AdjustmentMode = string
+export type AdjustmentReason = string
 
 export interface StockAdjustment {
   id: number
@@ -162,7 +162,7 @@ export interface StockMovement {
   id: number
   type: string
   type_label: string
-  bucket: 'sellable' | 'damaged'
+  bucket: string
   qty_change: number
   balance_after: number
   reference_number: string | null
@@ -183,7 +183,7 @@ export type CustomerStatus = 'system' | 'on_hold' | 'overdue' | 'good_standing' 
 export interface Customer {
   id: number
   name: string
-  type: 'system' | 'business' | 'individual'
+  type: string
   type_label: string
   phone: string | null
   terms_days: number
@@ -242,8 +242,8 @@ export interface SaleQuote {
   blocked: string[]
 }
 
-export type PaymentMethod = 'cash' | 'ewallet' | 'card' | 'account'
-export type RefundMethod = 'cash' | 'original' | 'credit'
+export type PaymentMethod = string
+export type RefundMethod = string
 export type SaleDisplayStatus = 'paid' | 'on_account' | 'partly_returned' | 'returned' | 'voided'
 
 export interface SaleLine {
@@ -284,7 +284,7 @@ export interface SaleReturn {
 export interface Sale {
   id: number
   number: string
-  status: 'completed' | 'voided'
+  status: string
   display_status: SaleDisplayStatus
   customer?: { id: number, name: string, is_system: boolean }
   cashier?: { id: number, name: string }
@@ -339,17 +339,11 @@ export interface StoreSettings {
   is_vat_inclusive: boolean
   vat_rate: number
   clerk_discount_limit: number
-  negative_stock_policy: 'override' | 'block'
+  negative_stock_policy: string
   return_window_days: number
-  is_pin_required_discount: boolean
-  is_pin_required_below_min_price: boolean
-  is_pin_required_over_stock: boolean
-  is_pin_required_void: boolean
-  is_pin_required_refund: boolean
-  is_pin_required_late_return: boolean
 }
 
-export type PurchaseOrderStatus = 'draft' | 'ordered' | 'partially_received' | 'received' | 'cancelled'
+export type PurchaseOrderStatus = string
 
 export interface PurchaseOrderLine {
   id: number
@@ -451,7 +445,7 @@ export interface CustomerListMeta {
   totals: { owed: number, overdue: number, accounts_with_balance: number, collected_this_month: number } | null
 }
 
-export type CustomerPaymentMethod = 'cash' | 'ewallet' | 'check' | 'bank'
+export type CustomerPaymentMethod = string
 
 export interface PaymentAllocation {
   sale_number: string
@@ -521,4 +515,67 @@ export interface ReportLibraryItem {
   group: string
   title: string
   periodic: boolean
+}
+
+/** A row of a lookup table (former enum). Extra columns depend on the list. */
+export interface LookupRow {
+  code: string
+  name: string
+  description: string | null
+  sort_order: number
+  is_active: boolean
+  is_system: boolean
+  [extra: string]: unknown
+}
+
+export interface UnitRow extends LookupRow { allows_decimal: boolean }
+export interface PaymentMethodRow extends LookupRow {
+  behavior: 'cash' | 'reference' | 'account'
+  min_reference_length: number
+  reference_label: string | null
+  is_pos: boolean
+  is_account_payment: boolean
+}
+export interface RefundMethodRow extends LookupRow { behavior: 'cash' | 'original' | 'credit' }
+export interface AuthorizationActionRow extends LookupRow { is_pin_required: boolean }
+export interface NegativeStockPolicyRow extends LookupRow { allows_override: boolean }
+export interface DocumentTypeRow extends LookupRow { prefix: string, pad_length: number }
+export interface PurchaseOrderStatusRow extends LookupRow { is_receivable: boolean }
+export interface PermissionRow extends LookupRow { group: string }
+
+export interface LookupList<T extends LookupRow = LookupRow> {
+  rows: T[]
+  allows_create: boolean
+  extra_fields: string[]
+  system_locked_fields: string[]
+}
+
+export interface Lookups {
+  'units': LookupList<UnitRow>
+  'payment-methods': LookupList<PaymentMethodRow>
+  'refund-methods': LookupList<RefundMethodRow>
+  'adjustment-reasons': LookupList
+  'adjustment-modes': LookupList
+  'authorization-actions': LookupList<AuthorizationActionRow>
+  'customer-types': LookupList
+  'document-types': LookupList<DocumentTypeRow>
+  'negative-stock-policies': LookupList<NegativeStockPolicyRow>
+  'purchase-order-statuses': LookupList<PurchaseOrderStatusRow>
+  'sale-statuses': LookupList
+  'stock-buckets': LookupList
+  'stock-movement-types': LookupList
+  'roles': LookupList
+  'permissions': LookupList<PermissionRow>
+}
+
+export type LookupName = keyof Lookups
+
+export interface Role {
+  code: string
+  name: string
+  description: string | null
+  is_active: boolean
+  is_system: boolean
+  permissions: string[]
+  user_count: number | null
 }
