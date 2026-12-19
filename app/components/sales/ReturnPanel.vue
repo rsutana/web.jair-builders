@@ -86,24 +86,24 @@ async function post(granted: OwnerAuthorization[]) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
+  <div class="@container flex flex-col gap-4">
     <ul class="flex flex-col gap-2">
       <li
         v-for="line in returnable"
         :key="line.id"
         class="flex flex-wrap items-center gap-3 rounded-xl bg-default p-3 ring ring-line"
       >
-        <div class="flex min-w-0 flex-1 flex-col">
+        <div class="flex min-w-0 flex-1 basis-full flex-col @3xl:basis-0">
           <span class="font-semibold">{{ line.name }}</span>
           <span class="text-sm text-muted">Up to {{ qty(line.qty_returnable, line.unit) }} · paid {{ peso(line.line_total / line.qty) }} each before VAT</span>
         </div>
         <div
           v-for="field in (['good', 'damaged'] as const)"
           :key="field"
-          class="flex items-center gap-1.5"
+          class="flex items-center gap-1.5 max-sm:w-full"
         >
           <span
-            class="w-16 text-right text-sm font-semibold"
+            class="text-sm font-semibold max-sm:flex-1 sm:w-18 @3xl:text-right"
             :class="field === 'damaged' ? 'text-error' : 'text-success'"
           >{{ field === 'good' ? 'Good' : 'Damaged' }}</span>
           <UButton
@@ -131,7 +131,7 @@ async function post(granted: OwnerAuthorization[]) {
     <p class="text-sm text-muted">
       Good items go back to sellable stock. Damaged items go to Damaged and wait for the Owner’s review.
     </p>
-    <div class="grid gap-4 sm:grid-cols-2">
+    <div class="grid gap-4 @2xl:grid-cols-2">
       <div class="flex flex-col gap-2">
         <span class="text-[15px] font-semibold">Reason</span>
         <UiChipGroup
@@ -158,8 +158,8 @@ async function post(granted: OwnerAuthorization[]) {
       variant="soft"
       :title="error.message"
     />
-    <div class="flex items-center gap-3 rounded-2xl bg-sand p-4">
-      <div class="flex flex-1 flex-col">
+    <div class="flex items-center gap-3 rounded-2xl bg-sand p-4 max-sm:flex-wrap">
+      <div class="flex flex-1 flex-col max-sm:basis-full">
         <span class="text-sm text-muted">{{ count }} item(s) to return</span>
         <span class="font-display text-2xl font-extrabold">{{ peso(preview?.refund_total) }}</span>
       </div>
@@ -174,6 +174,7 @@ async function post(granted: OwnerAuthorization[]) {
         :label="label"
         color="primary"
         size="xl"
+        class="max-sm:flex-1"
         :disabled="!canRefund"
         :loading="posting"
         @click="submit"

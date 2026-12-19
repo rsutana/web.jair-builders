@@ -39,7 +39,7 @@ function press(key: string) {
       :disabled="disabled"
       color="neutral"
       variant="outline"
-      class="h-16 justify-center bg-default font-display text-2xl font-bold"
+      class="h-12 justify-center bg-default font-display text-2xl font-bold sm:h-16"
       @click="press(key)"
     >
       <UIcon

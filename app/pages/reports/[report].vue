@@ -98,7 +98,7 @@ function printIt() {
       />
     </template>
 
-    <div class="grid gap-5 lg:grid-cols-[240px_1fr]">
+    <div class="flex flex-col gap-5 xl:grid xl:grid-cols-[240px_1fr]">
       <UiSideNav
         label="Report library"
         :groups="groups"
@@ -114,7 +114,7 @@ function printIt() {
         />
         <template v-if="report">
           <div class="flex flex-wrap items-center gap-3">
-            <p class="flex-1 text-muted">
+            <p class="flex-1 text-muted max-sm:basis-full">
               {{ report.description }}
             </p>
             <UiChipGroup
@@ -122,6 +122,7 @@ function printIt() {
               v-model="period"
               :options="periods"
               label="Period"
+              scroll
               class="print:hidden"
             />
             <span
@@ -134,17 +135,17 @@ function printIt() {
             class="-mt-2 text-sm text-muted"
           >{{ report.period_label }}</span>
 
-          <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <div
               v-for="kpi in report.kpis"
               :key="kpi.label"
-              class="rounded-2xl bg-default p-4 ring ring-line"
+              class="@container rounded-2xl bg-default p-4 ring ring-line"
             >
               <div class="text-sm font-semibold text-muted">
                 {{ kpi.label }}
               </div>
               <div
-                class="font-display text-2xl font-extrabold"
+                class="font-display text-lg font-extrabold @[175px]:text-2xl"
                 :class="tone(kpi.tone)"
               >
                 {{ formatCell(kpi.value, kpi.type) }}
@@ -160,10 +161,11 @@ function printIt() {
               <thead>
                 <tr class="border-b border-line">
                   <th
-                    v-for="column in report.columns"
+                    v-for="(column, index) in report.columns"
                     :key="column.key"
                     :aria-sort="ariaSort(column.key)"
                     class="p-0"
+                    :class="index ? '' : 'max-md:sticky max-md:start-0 max-md:bg-default'"
                   >
                     <button
                       type="button"
@@ -184,10 +186,10 @@ function printIt() {
                   class="border-b border-muted"
                 >
                   <td
-                    v-for="column in report.columns"
+                    v-for="(column, position) in report.columns"
                     :key="column.key"
                     class="px-3 py-2.5"
-                    :class="[column.align === 'right' ? 'text-right' : '', column.strong ? 'font-bold' : '', column.strong && row.tone ? tone(String(row.tone)) : '']"
+                    :class="[position ? '' : 'max-md:sticky max-md:start-0 max-md:max-w-40 max-md:bg-default', column.align === 'right' ? 'text-right' : '', column.strong ? 'font-bold' : '', column.strong && row.tone ? tone(String(row.tone)) : '']"
                   >
                     {{ formatCell(row[column.key], column.type, row.unit as string | undefined) }}
                   </td>
@@ -204,10 +206,10 @@ function printIt() {
               <tfoot v-if="report.totals && rows.length">
                 <tr class="border-t-2 border-ink bg-sand font-bold">
                   <td
-                    v-for="column in report.columns"
+                    v-for="(column, position) in report.columns"
                     :key="column.key"
                     class="px-3 py-2.5"
-                    :class="column.align === 'right' ? 'text-right' : ''"
+                    :class="[position ? '' : 'max-md:sticky max-md:start-0 max-md:bg-sand', column.align === 'right' ? 'text-right' : '']"
                   >
                     {{ report.totals[column.key] === undefined ? '' : formatCell(report.totals[column.key], column.type) }}
                   </td>

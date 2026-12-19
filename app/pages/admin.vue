@@ -175,7 +175,7 @@ async function startExport() {
 
 <template>
   <AppPagePanel title="Users and settings">
-    <div class="grid gap-5 lg:grid-cols-[240px_1fr]">
+    <div class="flex flex-col gap-5 xl:grid xl:grid-cols-[240px_1fr]">
       <UiSideNav
         label="Settings sections"
         :groups="sections"
@@ -280,7 +280,7 @@ async function startExport() {
                 size="lg"
                 class="bg-secondary-100 font-bold text-secondary-500"
               />
-              <div class="flex min-w-0 flex-1 flex-col">
+              <div class="flex min-w-0 flex-1 flex-col max-sm:basis-full">
                 <span class="font-semibold">{{ user.name }} <UBadge
                   :label="user.role_label"
                   :color="roleCanApprove(user.role) ? 'secondary' : 'neutral'"
@@ -329,6 +329,7 @@ async function startExport() {
             :name="item.name"
             :title="item.title"
             :list="lookups[item.name]"
+            class="max-xl:scroll-mt-14"
             @changed="reloadLookups"
           />
         </template>

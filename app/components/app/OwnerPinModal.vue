@@ -35,6 +35,9 @@ watch(open, (value) => {
 })
 
 const reasonOptions = computed(() => props.reasons.map(label => ({ value: label, label })))
+/** Phones: reasons side by side, so the PIN pad fits on the screen with them. */
+const isPhone = useMediaQuery('(max-width: 639px)')
+const pad = useTemplateRef<HTMLElement>('pad')
 const ready = computed(() => reason.value !== null && !busy.value)
 const prompt = computed(() => message.value || (reason.value ? 'Owner enters PIN' : 'Pick a reason first'))
 const keys: KeypadKey[] = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫']
@@ -78,6 +81,12 @@ async function submit() {
   }
 }
 
+/** Small phones: once there is a reason, bring the PIN pad above the fold. */
+watch(ready, (isReady) => {
+  const body = pad.value?.closest('[data-slot="body"]')
+  if (isReady && isPhone.value) body?.scrollTo({ top: body.scrollHeight, behavior: 'smooth' })
+}, { flush: 'post' })
+
 function cancel() {
   open.value = false
   emit('cancel')
@@ -93,13 +102,13 @@ function cancel() {
     :ui="{ content: 'max-w-2xl' }"
   >
     <template #body>
-      <div class="grid gap-6 sm:grid-cols-[1fr_280px]">
+      <div class="grid gap-4 sm:grid-cols-[1fr_280px] sm:gap-6">
         <div class="flex flex-col gap-4">
           <ul class="flex flex-col gap-2">
             <li
               v-for="(need, index) in requirements"
               :key="index"
-              class="flex gap-2 rounded-xl bg-primary-50 p-3 text-[15px] text-ink"
+              class="flex gap-2 rounded-xl bg-primary-50 px-3 py-2 text-sm text-ink sm:p-3 sm:text-[15px]"
             >
               <UIcon
                 name="i-lucide-shield-alert"
@@ -117,7 +126,8 @@ function cancel() {
               v-model="reason"
               :options="reasonOptions"
               look="tile"
-              :columns="1"
+              :columns="isPhone ? 2 : 1"
+              :compact="isPhone"
               label="Reason"
             />
           </div>
@@ -143,13 +153,14 @@ function cancel() {
             />
           </div>
           <p
-            class="min-h-10 text-center text-sm"
+            class="min-h-5 text-center text-sm sm:min-h-10"
             :class="isError ? 'font-semibold text-error' : 'text-muted'"
             role="status"
           >
             {{ prompt }}
           </p>
           <div
+            ref="pad"
             class="grid grid-cols-3 gap-2"
             :class="ready ? '' : 'opacity-40'"
           >
@@ -160,7 +171,7 @@ function cancel() {
               :disabled="!ready"
               color="neutral"
               variant="outline"
-              class="h-16 justify-center bg-default font-display text-2xl font-bold"
+              class="h-12 justify-center bg-default font-display text-2xl font-bold sm:h-16"
               @click="press(key)"
             >
               <UIcon
@@ -181,7 +192,7 @@ function cancel() {
     </template>
     <template #footer>
       <div class="flex w-full justify-between gap-2">
-        <span class="text-sm text-muted">Logged with the Owner’s name and the reason. 3 wrong PINs lock the pad for 5 minutes.</span>
+        <span class="text-xs text-muted sm:text-sm">Logged with the Owner’s name and the reason. 3 wrong PINs lock the pad for 5 minutes.</span>
         <UButton
           label="Cancel"
           color="neutral"

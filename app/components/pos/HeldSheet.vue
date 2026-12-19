@@ -53,9 +53,9 @@ async function discard(held: HeldSale) {
         <li
           v-for="held in props.items"
           :key="held.id"
-          class="flex items-center gap-3 rounded-xl bg-default p-3 ring ring-line"
+          class="flex items-center justify-end gap-3 rounded-xl bg-default p-3 ring ring-line max-sm:flex-wrap"
         >
-          <div class="flex min-w-0 flex-1 flex-col">
+          <div class="flex min-w-0 flex-1 flex-col max-sm:basis-full">
             <span class="font-semibold">{{ held.number }} · {{ held.customer?.name }}</span>
             <span class="text-sm text-muted">{{ held.lines?.length }} line(s) · about {{ peso(held.estimated_total) }} · {{ when(held.created_at) }} · {{ held.user?.name }}</span>
           </div>

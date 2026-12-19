@@ -42,11 +42,11 @@ const filters = computed(() => [
 
 const columns: TableColumn<Customer>[] = [
   { accessorKey: 'name', header: 'Customer' },
-  { accessorKey: 'phone', header: 'Phone' },
-  { accessorKey: 'terms_label', header: 'Terms' },
+  { accessorKey: 'phone', header: 'Phone', meta: hideBelow.xl },
+  { accessorKey: 'terms_label', header: 'Terms', meta: hideBelow.md },
   { accessorKey: 'balance', header: () => h('span', { class: 'block text-right' }, 'Balance') },
-  { accessorKey: 'available_credit', header: () => h('span', { class: 'block text-right' }, 'Can still charge') },
-  { accessorKey: 'status', header: 'Status' }
+  { accessorKey: 'available_credit', header: () => h('span', { class: 'block text-right' }, 'Can still charge'), meta: hideBelow.md },
+  { accessorKey: 'status', header: 'Status', meta: hideBelow.md }
 ]
 
 async function open(_event: Event, row: TableRow<Customer>) {
@@ -93,23 +93,25 @@ const totals = computed(() => data.value?.meta.totals)
           v-model="search"
           icon="i-lucide-search"
           placeholder="Name or phone"
-          class="w-full max-w-xs"
+          class="w-full sm:max-w-xs"
           aria-label="Search customers"
         />
         <UiChipGroup
           v-model="filter"
           :options="filters"
           label="Filter customers"
+          scroll
         />
       </div>
     </template>
 
-    <div class="grid gap-3 sm:grid-cols-3">
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
       <UiStatTile
         label="Owed by customers"
         icon="i-lucide-wallet"
         :value="peso(totals?.owed)"
         :sub="`${totals?.accounts_with_balance ?? 0} accounts with a balance`"
+        class="max-sm:col-span-2"
       />
       <UiStatTile
         label="Overdue"
@@ -132,13 +134,23 @@ const totals = computed(() => data.value?.meta.totals)
         :data="data?.data ?? []"
         :columns="columns"
         :loading="status === 'pending'"
-        :ui="{ td: 'py-3 text-[15px]' }"
+        :ui="{ td: 'py-3 text-[15px] max-sm:px-3', th: 'max-sm:px-3' }"
         @select="open"
       >
         <template #name-cell="{ row }">
           <div class="flex flex-col">
-            <span class="font-semibold text-highlighted">{{ row.original.name }}</span>
-            <span class="text-sm text-muted">{{ row.original.type_label }}</span>
+            <span class="font-semibold whitespace-normal text-highlighted">{{ row.original.name }}</span>
+            <span class="text-sm whitespace-normal text-muted">{{ row.original.type_label }}<span
+              v-if="row.original.phone"
+              class="xl:hidden"
+            > · {{ row.original.phone }}</span></span>
+            <UBadge
+              :label="STATUS[row.original.status].label"
+              :color="STATUS[row.original.status].color"
+              :icon="STATUS[row.original.status].icon"
+              variant="soft"
+              class="mt-1.5 self-start md:hidden"
+            />
           </div>
         </template>
         <template #phone-cell="{ row }">

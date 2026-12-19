@@ -99,6 +99,7 @@ function commit() {
           color="error"
           variant="outline"
           size="xl"
+          :ui="{ label: 'max-sm:sr-only' }"
           @click="emit('remove'); open = false"
         />
         <UButton
@@ -113,7 +114,7 @@ function commit() {
           :label="isNew ? 'Add to cart' : 'Update line'"
           color="primary"
           size="xl"
-          class="min-w-48"
+          class="max-sm:flex-1 sm:min-w-48"
           @click="commit"
         />
       </div>

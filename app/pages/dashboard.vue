@@ -10,10 +10,11 @@ const selectedBar = ref(6)
 
 const { data, status } = await useAsyncData('dashboard', () => api.get<DashboardSummary>('/dashboard', { range: range.value }), { watch: [range] })
 
+// Same icons as the date filter on /sales.
 const ranges = [
-  { value: 'today' as const, label: 'Today' },
-  { value: 'week' as const, label: 'Last 7 days' },
-  { value: 'mtd' as const, label: 'Month to date' }
+  { value: 'today' as const, label: 'Today', icon: 'i-lucide-sun' },
+  { value: 'week' as const, label: 'Last 7 days', icon: 'i-lucide-calendar-range' },
+  { value: 'mtd' as const, label: 'Month to date', icon: 'i-lucide-calendar-days' }
 ]
 
 const greeting = computed(() => {
@@ -49,6 +50,8 @@ const attentionOpen = ref(false)
         v-model="range"
         :options="ranges"
         label="Period"
+        scroll
+        class="max-sm:*:flex-1 max-sm:*:justify-center max-sm:[&_.iconify]:hidden"
       />
     </template>
 
@@ -56,21 +59,21 @@ const attentionOpen = ref(false)
       Main store · {{ data?.range_label }} · figures exclude VAT
     </p>
 
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
       <NuxtLink
         v-for="kpi in kpis"
         :key="kpi.label"
         :to="kpi.to"
-        class="flex min-h-32 flex-col gap-1.5 rounded-2xl bg-default p-5 ring ring-line hover:ring-secondary-500"
+        class="@container flex min-h-32 flex-col gap-1.5 rounded-2xl bg-default p-4 ring sm:p-5 ring-line hover:ring-secondary-500"
       >
-        <span class="mb-1 flex items-center gap-2.5">
+        <span class="mb-1 flex gap-2.5 max-sm:flex-col sm:items-center">
           <UiStatIcon
             :name="kpi.icon"
             :tone="kpi.tone"
           />
           <span class="text-[15px] font-semibold text-muted">{{ kpi.label }}</span>
         </span>
-        <span class="font-display text-3xl font-extrabold">{{ kpi.value }}</span>
+        <span class="font-display text-lg font-extrabold @[200px]:text-3xl">{{ kpi.value }}</span>
         <span
           class="text-sm"
           :class="{ 'text-success': kpi.tone === 'success', 'text-warning': kpi.tone === 'warning', 'text-muted': kpi.tone === 'default' }"
@@ -79,7 +82,7 @@ const attentionOpen = ref(false)
     </div>
 
     <div class="grid gap-4 xl:grid-cols-[2fr_1fr]">
-      <section class="flex flex-col gap-3 rounded-2xl bg-default p-5 ring ring-line">
+      <section class="flex flex-col gap-3 rounded-2xl bg-default p-4 ring ring-line sm:p-5">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
           <h2 class="font-display text-xl font-bold">
             Net sales, last 7 days
@@ -92,7 +95,7 @@ const attentionOpen = ref(false)
         <div
           role="img"
           :aria-label="chartLabel"
-          class="flex h-56 items-end gap-3 border-b border-line px-1"
+          class="flex h-56 items-end gap-1.5 border-b sm:gap-3 border-line px-1"
         >
           <button
             v-for="(day, index) in data?.daily ?? []"
@@ -113,11 +116,11 @@ const attentionOpen = ref(false)
             />
           </button>
         </div>
-        <div class="flex gap-3 px-1">
+        <div class="flex gap-1.5 px-1 sm:gap-3">
           <span
             v-for="day in data?.daily ?? []"
             :key="day.date"
-            class="flex-1 text-center text-sm text-muted"
+            class="flex-1 text-center text-xs text-muted sm:text-sm"
           >{{ day.label }}</span>
         </div>
         <p class="text-sm text-muted">
@@ -125,7 +128,7 @@ const attentionOpen = ref(false)
         </p>
       </section>
 
-      <section class="flex flex-col gap-2 rounded-2xl bg-default p-5 ring ring-line">
+      <section class="flex flex-col gap-2 rounded-2xl bg-default p-4 ring ring-line sm:p-5">
         <h2 class="font-display text-xl font-bold">
           Needs your attention
         </h2>
@@ -153,7 +156,7 @@ const attentionOpen = ref(false)
     </div>
 
     <div class="grid gap-4 xl:grid-cols-[2fr_1fr]">
-      <section class="flex flex-col gap-2 rounded-2xl bg-default p-5 ring ring-line">
+      <section class="flex flex-col gap-2 rounded-2xl bg-default p-4 ring ring-line sm:p-5">
         <div class="flex items-baseline justify-between">
           <h2 class="font-display text-xl font-bold">
             Reorder alerts
@@ -166,16 +169,16 @@ const attentionOpen = ref(false)
           />
         </div>
         <div class="overflow-x-auto">
-          <table class="w-full min-w-[520px] text-[15px]">
+          <table class="w-full text-[15px]">
             <thead>
               <tr class="border-b border-line text-left text-sm text-muted">
                 <th class="py-2 font-semibold">
                   Product
                 </th><th class="py-2 text-right font-semibold">
                   Available
-                </th><th class="py-2 text-right font-semibold">
+                </th><th class="py-2 text-right font-semibold max-md:hidden">
                   Reorder at
-                </th><th class="py-2 text-right font-semibold">
+                </th><th class="py-2 text-right font-semibold max-md:hidden">
                   On order
                 </th><th class="py-2">
                   <span class="sr-only">Action</span>
@@ -192,22 +195,22 @@ const attentionOpen = ref(false)
                   <div class="font-semibold">
                     {{ row.name }}
                   </div><div class="text-sm text-muted">
-                    {{ row.sku }}
+                    {{ row.sku }}<span class="md:hidden"> · reorder at {{ qty(row.reorder_level, row.unit) }}</span>
                   </div>
                 </td>
                 <td
-                  class="py-2 text-right font-bold"
+                  class="py-2 ps-3 text-right font-bold whitespace-nowrap"
                   :class="row.available <= 0 ? 'text-error' : 'text-warning'"
                 >
                   {{ qty(row.available, row.unit) }}
                 </td>
-                <td class="py-2 text-right">
+                <td class="py-2 text-right max-md:hidden">
                   {{ qty(row.reorder_level, row.unit) }}
                 </td>
-                <td class="py-2 text-right">
+                <td class="py-2 text-right max-md:hidden">
                   {{ row.on_order ? qty(row.on_order, row.unit) : 'None' }}
                 </td>
-                <td class="py-2 text-right">
+                <td class="py-2 ps-3 text-right">
                   <UButton
                     to="/purchasing"
                     :label="row.on_order ? 'Receive' : 'Create PO'"
@@ -221,7 +224,7 @@ const attentionOpen = ref(false)
         </div>
       </section>
       <div class="flex flex-col gap-4">
-        <section class="flex flex-col gap-1.5 rounded-2xl bg-default p-5 ring ring-line">
+        <section class="flex flex-col gap-1.5 rounded-2xl bg-default p-4 ring ring-line sm:p-5">
           <h2 class="mb-1 font-display text-xl font-bold">
             Collected today
           </h2>
@@ -236,7 +239,7 @@ const attentionOpen = ref(false)
             <span>Sales total incl. VAT</span><span>{{ peso(data?.collected_today.total) }}</span>
           </div>
         </section>
-        <section class="flex flex-col gap-1.5 rounded-2xl bg-default p-5 ring ring-line">
+        <section class="flex flex-col gap-1.5 rounded-2xl bg-default p-4 ring ring-line sm:p-5">
           <h2 class="mb-1 font-display text-xl font-bold">
             Top sellers, last 7 days
           </h2>

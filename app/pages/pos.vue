@@ -24,6 +24,13 @@ const heldOpen = ref(false)
 const clearOpen = ref(false)
 const lastSale = ref<Sale | null>(null)
 const pinOpen = ref(false)
+/** Phones show the products or the cart, not both. An emptied cart goes back to the products. */
+const isCartShown = ref(false)
+watch(() => pos.isEmpty, (isEmpty) => {
+  if (isEmpty) {
+    isCartShown.value = false
+  }
+})
 
 async function loadProducts() {
   products.value = (await api.get<Paginated<Product>>('/products', { is_active: 1, per_page: 500 })).data
@@ -154,15 +161,19 @@ const overrideReasons = ['Bulk or regular buyer', 'Price match', 'Damaged packag
     <template #actions>
       <UButton
         icon="i-lucide-pause"
-        :label="`Held · ${held.length}`"
         color="secondary"
-        class="bg-secondary-700 hover:bg-secondary-400"
+        class="min-h-10 bg-secondary-700 hover:bg-secondary-400"
         @click="heldOpen = true"
-      />
+      >
+        <span class="whitespace-nowrap"><span class="max-md:sr-only">Held · </span>{{ held.length }}</span>
+      </UButton>
     </template>
 
-    <div class="grid h-full grid-cols-1 gap-3 p-3 lg:grid-cols-[1fr_440px]">
-      <section class="flex min-h-0 flex-col gap-3">
+    <div class="grid h-full grid-cols-1 gap-3 p-3 md:grid-cols-[minmax(0,1fr)_360px] lg:grid-cols-[minmax(0,1fr)_440px]">
+      <section
+        class="flex min-h-0 flex-col gap-3"
+        :class="isCartShown ? 'max-md:hidden' : ''"
+      >
         <UInput
           v-model="search"
           icon="i-lucide-scan-barcode"
@@ -174,14 +185,13 @@ const overrideReasons = ['Bulk or regular buyer', 'Price match', 'Damaged packag
           autofocus
           @keydown.enter.prevent="onScan"
         />
-        <div class="-mx-1 overflow-x-auto px-1 pb-1">
-          <UiChipGroup
-            v-model="category"
-            :options="categoryOptions"
-            label="Categories"
-            class="flex-nowrap"
-          />
-        </div>
+        <UiChipGroup
+          v-model="category"
+          :options="categoryOptions"
+          label="Categories"
+          scroll
+          class="shrink-0"
+        />
         <div class="min-h-0 flex-1 overflow-y-auto">
           <UEmpty
             v-if="!shown.length"
@@ -189,7 +199,7 @@ const overrideReasons = ['Bulk or regular buyer', 'Price match', 'Damaged packag
             title="No products match"
             description="Check the spelling or scan again."
           />
-          <div class="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-2">
+          <div class="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 lg:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]">
             <button
               v-for="product in shown"
               :key="product.id"
@@ -212,9 +222,31 @@ const overrideReasons = ['Bulk or regular buyer', 'Price match', 'Damaged packag
             </button>
           </div>
         </div>
+        <UButton
+          color="primary"
+          size="xl"
+          icon="i-lucide-shopping-cart"
+          class="h-14 shrink-0 justify-start text-lg md:hidden"
+          :disabled="pos.isEmpty"
+          @click="isCartShown = true"
+        >
+          <span class="flex-1 text-left">{{ pos.isEmpty ? 'Cart is empty' : `View cart · ${pos.lines.length}` }}</span>
+          <span>{{ peso(pos.quote?.total) }}</span>
+        </UButton>
       </section>
 
-      <aside class="flex min-h-0 flex-col rounded-2xl bg-default ring ring-line">
+      <aside
+        class="flex min-h-0 flex-col rounded-2xl bg-default ring ring-line"
+        :class="isCartShown ? '' : 'max-md:hidden'"
+      >
+        <UButton
+          label="Add more products"
+          icon="i-lucide-arrow-left"
+          color="secondary"
+          variant="ghost"
+          class="min-h-12 justify-start px-4 md:hidden"
+          @click="isCartShown = false"
+        />
         <button
           type="button"
           class="flex min-h-16 items-center gap-3 border-b border-line px-4 text-left hover:bg-sand"
@@ -249,7 +281,7 @@ const overrideReasons = ['Bulk or regular buyer', 'Price match', 'Damaged packag
                 class="flex min-w-0 flex-1 flex-col text-left"
                 @click="openLine(line.product)"
               >
-                <span class="truncate font-semibold">{{ line.product.name }}</span>
+                <span class="font-semibold max-sm:line-clamp-2 sm:truncate">{{ line.product.name }}</span>
                 <span class="text-sm text-muted">{{ qty(line.qty, line.product.unit) }} × {{ peso(pos.quoteLine(line.product.id)?.unit_price ?? line.product.price) }}</span>
                 <span
                   v-if="lineTag(line.product.id)"
@@ -277,7 +309,7 @@ const overrideReasons = ['Bulk or regular buyer', 'Price match', 'Damaged packag
                   @click="pos.setLine(line.product, line.qty + 1, line.discount_pct)"
                 />
               </template>
-              <span class="w-24 text-right font-bold">{{ peso(pos.quoteLine(line.product.id)?.line_total) }}</span>
+              <span class="w-24 text-right font-bold max-sm:w-20">{{ peso(pos.quoteLine(line.product.id)?.line_total) }}</span>
             </li>
           </ul>
         </div>
@@ -309,6 +341,7 @@ const overrideReasons = ['Bulk or regular buyer', 'Price match', 'Damaged packag
             variant="outline"
             size="xl"
             class="h-14"
+            :ui="{ leadingIcon: 'max-lg:hidden' }"
             :disabled="pos.isEmpty"
             @click="hold"
           />
@@ -319,6 +352,7 @@ const overrideReasons = ['Bulk or regular buyer', 'Price match', 'Damaged packag
             variant="outline"
             size="xl"
             class="h-14"
+            :ui="{ leadingIcon: 'max-lg:hidden' }"
             :disabled="pos.isEmpty"
             @click="clearOpen = true"
           />

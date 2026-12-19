@@ -46,7 +46,7 @@ const fieldUi = computed(() => props.info && props.required
               size="xs"
               color="neutral"
               variant="link"
-              class="-my-1 p-1 text-muted hover:text-default"
+              class="relative -my-1 p-1 text-muted before:absolute before:-inset-2 hover:text-default"
               :aria-label="`About ${label ?? 'this field'}`"
             />
             <template #content>

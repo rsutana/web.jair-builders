@@ -104,10 +104,13 @@ async function add() {
     emit('changed')
   })
 }
+
+/** Below lg each table row becomes a card: cells stack, named by their `data-label`. */
+const CELL = 'py-2 pe-2 max-lg:block max-lg:p-0 max-lg:before:mb-1 max-lg:before:block max-lg:before:text-sm max-lg:before:text-muted max-lg:before:content-[attr(data-label)]'
 </script>
 
 <template>
-  <section class="flex flex-col gap-3 rounded-2xl bg-default p-5 ring ring-line">
+  <section class="flex flex-col gap-3 rounded-2xl bg-default p-4 ring ring-line sm:p-5">
     <div class="flex items-center justify-between gap-3">
       <h2 class="font-display text-lg font-bold">
         {{ title }}
@@ -123,8 +126,8 @@ async function add() {
     </div>
 
     <div class="overflow-x-auto">
-      <table class="w-full min-w-[640px] text-[15px]">
-        <thead>
+      <table class="w-full text-[15px] max-lg:block lg:min-w-[640px]">
+        <thead class="max-lg:hidden">
           <tr class="border-b border-line text-left text-sm text-muted">
             <th class="py-2 pe-2 font-semibold">
               Name
@@ -156,13 +159,17 @@ async function add() {
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody class="max-lg:block">
           <tr
             v-for="row in list.rows"
             :key="row.code"
-            class="border-b border-muted align-middle"
+            class="border-b border-muted align-middle max-lg:grid max-lg:grid-cols-2 max-lg:gap-3 max-lg:py-4"
           >
-            <td class="py-2 pe-2">
+            <td
+              data-label="Name"
+              :class="CELL"
+              class="max-lg:col-span-2"
+            >
               <UInput
                 v-model="(draft(row).name as string)"
                 class="w-full min-w-40"
@@ -173,6 +180,7 @@ async function add() {
                 v-model="(draft(row).description as string)"
                 placeholder="One-line description"
                 size="sm"
+                :ui="{ base: 'max-lg:text-base' }"
                 class="mt-1 w-full min-w-40"
                 :aria-label="`Description of ${row.code}`"
               />
@@ -180,7 +188,9 @@ async function add() {
             </td>
             <td
               v-if="hasLook"
-              class="py-2 pe-2"
+              data-label="Icon and color"
+              :class="CELL"
+              class="max-lg:col-span-2"
             >
               <div class="flex gap-2">
                 <USelectMenu
@@ -189,7 +199,7 @@ async function add() {
                   value-key="value"
                   :icon="(draft(row).icon as string) || undefined"
                   :search-input="{ placeholder: 'Find icon' }"
-                  class="w-40"
+                  class="w-40 max-lg:flex-1"
                   :aria-label="`Icon of ${row.code}`"
                 />
                 <USelect
@@ -200,7 +210,10 @@ async function add() {
                 />
               </div>
             </td>
-            <td class="py-2 pe-2">
+            <td
+              data-label="Order"
+              :class="CELL"
+            >
               <UInputNumber
                 v-model="(draft(row).sort_order as number)"
                 :min="0"
@@ -210,7 +223,8 @@ async function add() {
             <td
               v-for="field in list.extra_fields"
               :key="field"
-              class="py-2 pe-2"
+              :data-label="LABELS[field] ?? field"
+              :class="CELL"
             >
               <USwitch
                 v-if="fieldType(field) === 'bool'"
@@ -244,14 +258,15 @@ async function add() {
             </td>
             <td
               v-if="list.allows_create"
-              class="py-2 pe-2"
+              data-label="On"
+              :class="CELL"
             >
               <USwitch
                 v-model="(draft(row).is_active as boolean)"
                 :aria-label="`${row.name} in use`"
               />
             </td>
-            <td class="py-2 text-right whitespace-nowrap">
+            <td class="py-2 text-right whitespace-nowrap max-lg:col-span-2 max-lg:p-0">
               <UButton
                 label="Save"
                 color="secondary"

@@ -145,6 +145,7 @@ const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, 
       disabled
       color="secondary"
       class="max-w-2xl"
+      :ui="{ title: 'max-sm:px-2 max-sm:text-xs max-sm:text-balance' }"
     />
 
     <UAlert
@@ -156,7 +157,7 @@ const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, 
     />
 
     <template v-if="step === 'count'">
-      <div class="grid items-end gap-3 rounded-2xl bg-default p-4 ring ring-line sm:grid-cols-4">
+      <div class="grid items-end gap-3 rounded-2xl bg-default p-4 ring ring-line sm:grid-cols-2 lg:grid-cols-4">
         <UFormField
           v-if="isDirect"
           label="Supplier"
@@ -236,7 +237,7 @@ const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, 
           :key="line.key"
           class="flex flex-wrap items-center gap-4 rounded-2xl bg-default p-4 ring ring-line"
         >
-          <div class="flex min-w-48 flex-1 flex-col">
+          <div class="flex min-w-48 flex-1 flex-col max-sm:basis-full">
             <span class="font-semibold">{{ line.name }}</span>
             <span
               v-if="line.ordered !== null"
@@ -255,17 +256,23 @@ const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, 
               />
             </UFormField>
           </div>
-          <UFormField label="Good">
+          <UFormField
+            label="Good"
+            class="max-sm:flex-1"
+          >
             <UInputNumber
               v-model="line.good"
               :min="0"
               :max="line.outstanding === null ? undefined : line.outstanding - line.damaged"
               :step="line.is_decimal_qty ? 0.5 : 1"
               size="xl"
-              class="w-40"
+              class="w-full sm:w-40"
             />
           </UFormField>
-          <UFormField label="Damaged">
+          <UFormField
+            label="Damaged"
+            class="max-sm:flex-1"
+          >
             <UInputNumber
               v-model="line.damaged"
               :min="0"
@@ -273,7 +280,7 @@ const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, 
               :step="line.is_decimal_qty ? 0.5 : 1"
               size="xl"
               color="error"
-              class="w-40"
+              class="w-full sm:w-40"
             />
           </UFormField>
           <UButton
@@ -310,8 +317,8 @@ const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, 
     </template>
 
     <template v-else-if="step === 'review' && preview">
-      <div class="overflow-x-auto rounded-2xl bg-default ring ring-line">
-        <table class="w-full min-w-[760px] text-[15px]">
+      <div class="shrink-0 overflow-x-auto rounded-2xl bg-default ring ring-line">
+        <table class="w-full text-[15px] md:min-w-[700px]">
           <thead>
             <tr class="border-b border-line text-left text-sm text-muted">
               <th class="p-3 font-semibold">
@@ -325,14 +332,14 @@ const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, 
               </th>
               <th
                 v-if="!isDirect"
-                class="p-3 text-right font-semibold"
+                class="p-3 text-right max-md:hidden font-semibold"
               >
                 Still on order
               </th>
-              <th class="p-3 text-right font-semibold">
+              <th class="p-3 text-right max-md:hidden font-semibold">
                 Stock
               </th>
-              <th class="p-3 text-right font-semibold">
+              <th class="p-3 text-right max-md:hidden font-semibold">
                 Average cost
               </th>
             </tr>
@@ -345,6 +352,12 @@ const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, 
             >
               <td class="p-3 font-semibold">
                 {{ line.name }}
+                <span class="block text-sm font-normal text-muted md:hidden">Stock {{ qty(line.qty_on_hand_before, line.unit) }} → {{ qty(line.qty_on_hand_after, line.unit) }}</span>
+                <span class="block text-sm font-normal text-muted md:hidden">Cost {{ line.avg_cost_before === null ? 'New' : peso(line.avg_cost_before) }} → {{ peso(line.avg_cost_after) }}</span>
+                <span
+                  v-if="(line.outstanding_after ?? 0) > 0"
+                  class="block text-sm font-normal text-warning md:hidden"
+                >{{ qty(line.outstanding_after, line.unit) }} still on order</span>
               </td>
               <td class="p-3 text-right text-success">
                 +{{ qty(line.qty_good, line.unit) }}
@@ -354,15 +367,15 @@ const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, 
               </td>
               <td
                 v-if="!isDirect"
-                class="p-3 text-right"
+                class="p-3 text-right max-md:hidden"
                 :class="(line.outstanding_after ?? 0) > 0 ? 'text-warning' : 'text-success'"
               >
                 {{ (line.outstanding_after ?? 0) > 0 ? qty(line.outstanding_after, line.unit) : 'None' }}
               </td>
-              <td class="p-3 text-right">
+              <td class="p-3 text-right max-md:hidden">
                 {{ qty(line.qty_on_hand_before, line.unit) }} → <strong>{{ qty(line.qty_on_hand_after, line.unit) }}</strong>
               </td>
-              <td class="p-3 text-right">
+              <td class="p-3 text-right max-md:hidden">
                 {{ line.avg_cost_before === null ? 'New' : peso(line.avg_cost_before) }} → <strong>{{ peso(line.avg_cost_after) }}</strong>
               </td>
             </tr>
@@ -425,7 +438,7 @@ const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, 
       <p class="text-muted">
         DR {{ receipt.delivery_receipt_no }}{{ receipt.supplier_invoice_no ? ` · invoice ${receipt.supplier_invoice_no}` : '' }} · {{ peso(receipt.total_value) }} received{{ receipt.damaged_value ? ` · ${peso(receipt.damaged_value)} damaged went to Damaged for review` : '' }}.
       </p>
-      <div class="flex gap-2">
+      <div class="flex flex-wrap gap-2">
         <UButton
           to="/purchasing"
           label="Back to purchase orders"

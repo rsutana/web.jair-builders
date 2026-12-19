@@ -12,7 +12,7 @@ withDefaults(defineProps<{
 </script>
 
 <template>
-  <div class="flex flex-col gap-1 rounded-2xl bg-default p-4 ring ring-line">
+  <div class="@container flex flex-col gap-1 rounded-2xl bg-default p-4 ring ring-line">
     <div
       class="flex items-center gap-2.5"
       :class="icon ? 'mb-1' : ''"
@@ -25,7 +25,7 @@ withDefaults(defineProps<{
       <span class="text-sm font-semibold text-muted">{{ label }}</span>
     </div>
     <span
-      class="font-display text-2xl font-extrabold"
+      class="font-display text-lg font-extrabold @[175px]:text-2xl"
       :class="{ 'text-success': tone === 'success', 'text-warning': tone === 'warning', 'text-error': tone === 'error' }"
     >{{ value }}</span>
     <span

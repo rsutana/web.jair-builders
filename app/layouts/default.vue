@@ -24,8 +24,9 @@ const navUi = {
   <UDashboardGroup storage="local">
     <UDashboardSidebar
       collapsible
+      :toggle="{ class: 'text-white hover:bg-secondary-700 active:bg-secondary-700' }"
       :ui="{
-        root: 'bg-secondary-500 border-none text-white',
+        root: 'bg-secondary-500 border-none text-white data-[collapsed=false]:min-w-56',
         content: 'bg-secondary-500 text-white',
         header: 'h-auto py-4',
         footer: 'border-t border-secondary-700 py-3'

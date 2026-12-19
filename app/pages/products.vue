@@ -40,12 +40,12 @@ const filters = computed(() => [
 
 const columns: TableColumn<Product>[] = [
   { accessorKey: 'name', header: 'Product' },
-  { accessorKey: 'category', header: 'Category' },
+  { accessorKey: 'category', header: 'Category', meta: hideBelow.xl },
   { accessorKey: 'qty_available', header: () => h('span', { class: 'block text-right' }, 'Available') },
-  { accessorKey: 'average_cost', header: () => h('span', { class: 'block text-right' }, 'Cost') },
+  { accessorKey: 'average_cost', header: () => h('span', { class: 'block text-right' }, 'Cost'), meta: hideBelow.md },
   { accessorKey: 'price', header: () => h('span', { class: 'block text-right' }, 'Price') },
-  { accessorKey: 'margin_pct', header: () => h('span', { class: 'block text-right' }, 'Margin') },
-  { accessorKey: 'stock_status', header: 'Status' }
+  { accessorKey: 'margin_pct', header: () => h('span', { class: 'block text-right' }, 'Margin'), meta: hideBelow.xl },
+  { accessorKey: 'stock_status', header: 'Status', meta: hideBelow.md }
 ]
 
 function open(_event: Event, row: TableRow<Product>) {
@@ -102,13 +102,14 @@ function availableClass(product: Product): string {
           v-model="search"
           icon="i-lucide-search"
           placeholder="Search name, SKU or scan barcode"
-          class="w-full max-w-xs"
+          class="w-full sm:max-w-xs"
           aria-label="Search products"
         />
         <UiChipGroup
           v-model="filter"
           :options="filters"
           label="Filter products"
+          scroll
         />
       </div>
     </template>
@@ -118,13 +119,13 @@ function availableClass(product: Product): string {
         :data="data?.data ?? []"
         :columns="columns"
         :loading="status === 'pending'"
-        :ui="{ td: 'py-3 text-[15px]', th: 'text-sm' }"
+        :ui="{ td: 'py-3 text-[15px] max-sm:px-3', th: 'text-sm max-sm:px-3' }"
         @select="open"
       >
         <template #name-cell="{ row }">
           <div class="flex flex-col">
-            <span class="font-semibold text-highlighted">{{ row.original.name }}</span>
-            <span class="text-sm text-muted">{{ row.original.sku }}</span>
+            <span class="font-semibold whitespace-normal text-highlighted">{{ row.original.name }}</span>
+            <span class="text-sm whitespace-normal text-muted">{{ row.original.sku }}<span class="xl:hidden"> · {{ row.original.category?.name }}</span></span>
           </div>
         </template>
         <template #category-cell="{ row }">

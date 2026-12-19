@@ -48,20 +48,20 @@ watch(tab, (value) => {
 const onHandColumns: TableColumn<Product>[] = [
   { accessorKey: 'name', header: 'Product' },
   { accessorKey: 'qty_on_hand', header: () => h('span', { class: 'block text-right' }, 'On hand') },
-  { accessorKey: 'reorder_level', header: () => h('span', { class: 'block text-right' }, 'Reorder at') },
-  { accessorKey: 'qty_damaged', header: () => h('span', { class: 'block text-right' }, 'Damaged') },
-  { accessorKey: 'stock_value', header: () => h('span', { class: 'block text-right' }, 'Value at cost') },
+  { accessorKey: 'reorder_level', header: () => h('span', { class: 'block text-right' }, 'Reorder at'), meta: hideBelow.md },
+  { accessorKey: 'qty_damaged', header: () => h('span', { class: 'block text-right' }, 'Damaged'), meta: hideBelow.md },
+  { accessorKey: 'stock_value', header: () => h('span', { class: 'block text-right' }, 'Value at cost'), meta: hideBelow.md },
   { id: 'actions', header: () => h('span', { class: 'sr-only' }, 'Actions') }
 ]
 
 const ledgerColumns: TableColumn<StockMovement>[] = [
-  { accessorKey: 'created_at', header: 'When' },
-  { accessorKey: 'reference_number', header: 'Document' },
-  { accessorKey: 'type_label', header: 'Type' },
+  { accessorKey: 'created_at', header: 'When', meta: hideBelow.md },
+  { accessorKey: 'reference_number', header: 'Document', meta: hideBelow['2xl'] },
+  { accessorKey: 'type_label', header: 'Type', meta: hideBelow.md },
   { accessorKey: 'product', header: 'Product' },
   { accessorKey: 'qty_change', header: () => h('span', { class: 'block text-right' }, 'Change') },
   { accessorKey: 'balance_after', header: () => h('span', { class: 'block text-right' }, 'Balance') },
-  { accessorKey: 'user', header: 'By' }
+  { accessorKey: 'user', header: 'By', meta: hideBelow.xl }
 ]
 
 function onHandClass(product: Product): string {
@@ -98,13 +98,13 @@ async function confirmDamaged() {
 <template>
   <AppPagePanel title="Stock">
     <template #actions>
-      <div class="hidden flex-col items-end sm:flex">
+      <div class="flex items-center justify-between md:flex-col md:items-end">
         <span class="text-xs font-semibold text-muted">Inventory value at average cost</span>
         <span class="font-display text-xl font-extrabold">{{ peso(stock?.meta.stock_value) }}</span>
       </div>
     </template>
 
-    <div class="grid gap-5 lg:grid-cols-[240px_1fr]">
+    <div class="flex flex-col gap-5 xl:grid xl:grid-cols-[240px_1fr]">
       <UiSideNav
         label="Stock views"
         :groups="sections"
@@ -117,7 +117,7 @@ async function confirmDamaged() {
           v-model="search"
           icon="i-lucide-search"
           :placeholder="tab === 'ledger' ? 'Search product or document no.' : 'Search name or SKU'"
-          class="w-full max-w-sm"
+          class="w-full sm:max-w-sm"
           aria-label="Search stock"
         />
 
@@ -133,8 +133,8 @@ async function confirmDamaged() {
           >
             <template #name-cell="{ row }">
               <div class="flex flex-col">
-                <span class="min-w-40 font-semibold whitespace-normal text-highlighted">{{ row.original.name }}</span>
-                <span class="text-sm text-muted">{{ row.original.sku }}</span>
+                <span class="font-semibold whitespace-normal md:min-w-40 text-highlighted">{{ row.original.name }}</span>
+                <span class="text-sm whitespace-normal text-muted">{{ row.original.sku }}<span class="md:hidden"> · reorder at {{ qty(row.original.reorder_level, row.original.unit) }}</span></span>
               </div>
             </template>
             <template #qty_on_hand-cell="{ row }">
@@ -159,6 +159,9 @@ async function confirmDamaged() {
                   icon="i-lucide-sliders-horizontal"
                   color="secondary"
                   variant="outline"
+                  class="min-h-10"
+                  :ui="{ label: 'max-md:sr-only' }"
+                  :aria-label="`Adjust ${row.original.name}`"
                   @click="adjusting = row.original"
                 />
               </div>
@@ -175,7 +178,8 @@ async function confirmDamaged() {
               :ui="{ th: 'px-3', td: 'px-3 py-2.5 text-[15px]' }"
             >
               <template #created_at-cell="{ row }">
-                <span class="whitespace-nowrap">{{ when(row.original.created_at) }}</span>
+                <span class="block whitespace-nowrap">{{ when(row.original.created_at) }}</span>
+                <span class="block font-mono text-sm whitespace-nowrap 2xl:hidden">{{ row.original.reference_number }}</span>
               </template>
               <template #reference_number-cell="{ row }">
                 <span class="font-mono text-sm">{{ row.original.reference_number ?? '—' }}</span>
@@ -188,7 +192,16 @@ async function confirmDamaged() {
                 />
               </template>
               <template #product-cell="{ row }">
-                <span class="block min-w-40 whitespace-normal">{{ row.original.product?.name }}</span>
+                <span class="block whitespace-normal md:min-w-40">{{ row.original.product?.name }}</span>
+                <span class="block text-sm whitespace-normal md:hidden">{{ row.original.type_label }} · {{ when(row.original.created_at) }}</span>
+                <span
+                  v-if="row.original.reference_number"
+                  class="block font-mono text-xs whitespace-nowrap md:hidden"
+                >{{ row.original.reference_number }}</span>
+                <span
+                  v-if="row.original.user || row.original.note"
+                  class="block text-sm whitespace-normal xl:hidden"
+                >{{ [row.original.user?.name, row.original.note].filter(Boolean).join(' · ') }}</span>
               </template>
               <template #qty_change-cell="{ row }">
                 <span
@@ -243,7 +256,7 @@ async function confirmDamaged() {
             :key="product.id"
             class="flex flex-wrap items-center gap-4 rounded-2xl bg-default p-4 ring ring-line"
           >
-            <div class="flex min-w-0 flex-1 flex-col">
+            <div class="flex min-w-0 flex-1 flex-col max-sm:basis-full">
               <span class="font-semibold">{{ product.name }}</span>
               <span class="text-sm text-muted">{{ qty(product.qty_damaged, product.unit) }} damaged · {{ peso(product.damaged_value) }} at cost</span>
             </div>

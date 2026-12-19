@@ -5,7 +5,8 @@ import type { Ref } from 'vue'
  * panel body is scrolled: `scrollIntoView` and `#hash` links also shift the fixed app shell.
  *
  * `current` is the section to highlight in a sub-menu: the one jumped to, then whichever the user
- * scrolls to. `jump(id)` scrolls to a section; an empty id goes back to the top.
+ * scrolls to. `jump(id)` scrolls to a section; an empty id goes back to the top. Give sections a
+ * `scroll-mt-*` where something is stuck to the top of the panel.
  */
 export function useSectionScroll(root: Ref<HTMLElement | null>, ids: () => string[], target: () => string) {
   const current = ref('')
@@ -22,7 +23,7 @@ export function useSectionScroll(root: Ref<HTMLElement | null>, ids: () => strin
     if (!body) return
 
     if (section) {
-      const gap = parseFloat(getComputedStyle(body).paddingTop) || 0
+      const gap = (parseFloat(getComputedStyle(body).paddingTop) || 0) + (parseFloat(getComputedStyle(section).scrollMarginTop) || 0)
       const top = body.scrollTop + section.getBoundingClientRect().top - body.getBoundingClientRect().top - gap
       body.scrollTo({ top, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : behavior })
     } else {

@@ -83,7 +83,7 @@ async function save() {
 
 <template>
   <div class="flex flex-col gap-5">
-    <div class="grid grid-cols-4 gap-2">
+    <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
       <div
         v-for="tile in stock"
         :key="tile.label"
@@ -108,17 +108,18 @@ async function save() {
           @click="printWindow.label(product.id)"
         />
       </div>
-      <div class="flex items-center gap-4 rounded-2xl bg-default p-4 ring ring-line">
-        <UiBarcode
-          :code="product.barcode"
-          :bar-height="30"
-          class="w-48 shrink-0"
-        >
-          <UIcon
-            name="i-lucide-scan-barcode"
-            class="size-10 text-muted"
-          />
-        </UiBarcode>
+      <div class="flex gap-4 rounded-2xl bg-default p-4 max-sm:flex-col sm:items-center ring ring-line">
+        <div class="w-48 shrink-0">
+          <UiBarcode
+            :code="product.barcode"
+            :bar-height="30"
+          >
+            <UIcon
+              name="i-lucide-scan-barcode"
+              class="size-10 text-muted"
+            />
+          </UiBarcode>
+        </div>
         <p class="text-sm text-muted">
           <template v-if="!product.barcode">
             No barcode. Find it at the counter by name or SKU.

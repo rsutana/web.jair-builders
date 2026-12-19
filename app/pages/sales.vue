@@ -17,6 +17,8 @@ const page = ref(1)
 const selected = ref<Sale | null>(null)
 const view = ref<'detail' | 'return'>('detail')
 const voidOpen = ref(false)
+/** Below lg the list and the sale take turns; a sale opens only when tapped. */
+const isSaleShown = ref(false)
 
 watch([day, debounced], () => {
   page.value = 1
@@ -47,6 +49,11 @@ const STATUS: Record<SaleDisplayStatus, { label: string, color: 'success' | 'war
   partly_returned: { label: 'Partly returned', color: 'warning' },
   returned: { label: 'Returned', color: 'warning' },
   voided: { label: 'Voided', color: 'error' }
+}
+
+function pick(sale: Sale) {
+  isSaleShown.value = true
+  open(sale)
 }
 
 async function open(sale: Sale) {
@@ -83,11 +90,16 @@ function onReturned(sale: Sale, saleReturn: SaleReturn, number: string) {
         icon="i-lucide-scan-barcode"
         label="Point of sale"
         color="primary"
+        class="min-h-10"
+        :ui="{ label: 'max-md:sr-only' }"
       />
     </template>
 
     <div class="grid h-full grid-cols-1 gap-3 p-3 lg:grid-cols-[440px_1fr]">
-      <section class="flex min-h-0 flex-col gap-3">
+      <section
+        class="flex min-h-0 flex-col gap-3"
+        :class="isSaleShown ? 'max-lg:hidden' : ''"
+      >
         <div class="flex flex-col gap-1">
           <h1 class="font-display text-2xl font-bold">
             Sales
@@ -126,7 +138,7 @@ function onReturned(sale: Sale, saleReturn: SaleReturn, number: string) {
                 class="flex min-h-16 w-full items-center gap-3 rounded-xl border-2 bg-default px-3 py-2 text-left"
                 :class="selected?.id === sale.id ? 'border-secondary-500' : 'border-line hover:bg-sand'"
                 :aria-pressed="selected?.id === sale.id"
-                @click="open(sale)"
+                @click="pick(sale)"
               >
                 <span class="flex min-w-0 flex-1 flex-col">
                   <span class="font-semibold">{{ sale.number }}</span>
@@ -154,7 +166,18 @@ function onReturned(sale: Sale, saleReturn: SaleReturn, number: string) {
         />
       </section>
 
-      <section class="flex min-h-0 flex-col overflow-y-auto rounded-2xl bg-default p-5 ring ring-line">
+      <section
+        class="flex min-h-0 flex-col overflow-y-auto rounded-2xl bg-default p-4 ring ring-line sm:p-5"
+        :class="isSaleShown ? '' : 'max-lg:hidden'"
+      >
+        <UButton
+          label="All sales"
+          icon="i-lucide-arrow-left"
+          color="neutral"
+          variant="outline"
+          class="mb-3 min-h-11 shrink-0 self-start lg:hidden"
+          @click="isSaleShown = false; view = 'detail'"
+        />
         <UEmpty
           v-if="!selected"
           icon="i-lucide-mouse-pointer-click"
@@ -163,7 +186,7 @@ function onReturned(sale: Sale, saleReturn: SaleReturn, number: string) {
         <template v-else>
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <h2 class="font-display text-2xl font-bold">
                   {{ selected.number }}
                 </h2>
@@ -236,10 +259,10 @@ function onReturned(sale: Sale, saleReturn: SaleReturn, number: string) {
                   <th class="py-2 text-right font-semibold">
                     Qty
                   </th>
-                  <th class="py-2 text-right font-semibold">
+                  <th class="py-2 text-right font-semibold max-md:hidden">
                     Returned
                   </th>
-                  <th class="py-2 text-right font-semibold">
+                  <th class="py-2 text-right font-semibold max-md:hidden">
                     Price
                   </th>
                   <th class="py-2 text-right font-semibold">
@@ -257,6 +280,9 @@ function onReturned(sale: Sale, saleReturn: SaleReturn, number: string) {
                     <div class="font-semibold">
                       {{ line.name }}
                     </div>
+                    <div class="text-sm text-muted md:hidden">
+                      {{ peso(line.unit_price) }} each{{ line.qty_returned ? ` · ${qty(line.qty_returned, line.unit)} returned` : '' }}
+                    </div>
                     <div
                       v-if="line.discount_pct || line.is_over_stock"
                       class="text-xs text-warning"
@@ -264,16 +290,16 @@ function onReturned(sale: Sale, saleReturn: SaleReturn, number: string) {
                       {{ [line.discount_pct ? `${line.discount_pct}% off` : '', line.is_over_stock ? 'Sold over stock' : ''].filter(Boolean).join(' · ') }}
                     </div>
                   </td>
-                  <td class="py-2.5 text-right">
+                  <td class="py-2.5 ps-3 text-right whitespace-nowrap">
                     {{ qty(line.qty, line.unit) }}
                   </td>
-                  <td class="py-2.5 text-right">
+                  <td class="py-2.5 text-right max-md:hidden">
                     {{ line.qty_returned ? qty(line.qty_returned, line.unit) : '—' }}
                   </td>
-                  <td class="py-2.5 text-right">
+                  <td class="py-2.5 text-right max-md:hidden">
                     {{ peso(line.unit_price) }}
                   </td>
-                  <td class="py-2.5 text-right font-semibold">
+                  <td class="py-2.5 ps-3 text-right font-semibold">
                     {{ peso(line.line_total) }}
                   </td>
                 </tr>

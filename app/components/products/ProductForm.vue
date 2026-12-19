@@ -141,10 +141,11 @@ async function save() {
       v-model="form.is_decimal_qty"
       label="Sold in fractions (wire per meter, nails per kilo)"
     />
-    <div class="grid grid-cols-3 items-end gap-3">
+    <div class="grid grid-cols-2 items-end gap-3 sm:grid-cols-3">
       <UFormField
         label="Selling price"
         required
+        class="max-sm:col-span-2"
         :error="error?.field('price')"
       >
         <UInput
@@ -201,7 +202,7 @@ async function save() {
         {{ live.note }}
       </p>
     </div>
-    <div class="grid grid-cols-3 items-end gap-3">
+    <div class="grid grid-cols-2 items-end gap-3 sm:grid-cols-3">
       <UiField
         :label="`Reorder at (${unitName})`"
         info="Marked Low and suggested for ordering when available stock drops below this."
@@ -232,6 +233,7 @@ async function save() {
       </UiField>
       <UiField
         :label="`Opening stock (${unitName})`"
+        class="max-sm:col-span-2"
         info="What's on the shelf now. Posted once as an opening balance."
         :error="error?.field('opening_qty')"
       >

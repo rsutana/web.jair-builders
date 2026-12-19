@@ -19,6 +19,10 @@ const props = withDefaults(defineProps<{
   /** Pills for filters; tiles for choices (reasons, methods, types): icon box, name, one-line description. */
   look?: 'pill' | 'tile'
   columns?: number
+  /** Pills, below lg: stay on one row that scrolls sideways instead of wrapping. For filters, not form choices. */
+  scroll?: boolean
+  /** Tiles, on phones: keep the columns and drop the descriptions (default: one tile per row). */
+  compact?: boolean
 }>(), { look: 'pill', columns: 2 })
 
 const model = defineModel<T | null>()
@@ -36,6 +40,19 @@ const TONES: Record<Tone, { icon: string, iconOn: string, tileOn: string, pillIc
 /** Three or more columns stack the icon above the text; fewer put it beside. */
 const stacked = computed(() => props.columns >= 3)
 
+const row = useTemplateRef<HTMLElement>('row')
+
+/** Brings the chosen pill into view when the row scrolls. */
+function revealChosen() {
+  const chosen = row.value?.querySelector<HTMLElement>('[aria-pressed="true"]')
+  if (props.scroll && row.value && chosen) {
+    row.value.scrollTo({ left: chosen.offsetLeft - (row.value.clientWidth - chosen.offsetWidth) / 2 })
+  }
+}
+
+onMounted(revealChosen)
+watch(model, revealChosen, { flush: 'post' })
+
 function tone(option: ChipOption<T>) {
   return TONES[option.tone ?? 'secondary']
 }
@@ -44,9 +61,11 @@ function tone(option: ChipOption<T>) {
 <template>
   <div
     v-if="look === 'pill'"
+    ref="row"
     role="group"
     :aria-label="label"
-    class="flex flex-wrap gap-2"
+    class="flex gap-2"
+    :class="scroll ? 'relative lg:flex-wrap max-lg:-m-1 max-lg:max-w-[calc(100%+0.5rem)] max-lg:overflow-x-auto max-lg:p-1 max-lg:[scrollbar-width:none] max-lg:*:shrink-0' : 'flex-wrap'"
   >
     <button
       v-for="option in options"
@@ -54,7 +73,7 @@ function tone(option: ChipOption<T>) {
       type="button"
       :aria-pressed="model === option.value"
       :disabled="option.disabled"
-      class="inline-flex h-12 items-center gap-2 rounded-full border px-4.5 text-left text-[15px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+      class="inline-flex h-12 items-center gap-2 sm:px-4.5 rounded-full border px-3 text-left whitespace-nowrap text-[15px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
       :class="model === option.value ? 'border-secondary-500 bg-secondary-500 text-white' : 'border-line bg-default text-ink hover:bg-sand'"
       @click="model = option.value"
     >
@@ -78,7 +97,8 @@ function tone(option: ChipOption<T>) {
     role="group"
     :aria-label="label"
     class="grid gap-2"
-    :style="{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }"
+    :class="compact ? 'grid-cols-[repeat(var(--columns),minmax(0,1fr))]' : [stacked ? 'grid-cols-2' : 'grid-cols-1', 'sm:grid-cols-[repeat(var(--columns),minmax(0,1fr))]']"
+    :style="{ '--columns': columns }"
   >
     <button
       v-for="option in options"
@@ -86,8 +106,9 @@ function tone(option: ChipOption<T>) {
       type="button"
       :aria-pressed="model === option.value"
       :disabled="option.disabled"
-      class="flex min-h-16 rounded-xl border-2 p-3 text-left text-ink transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+      class="flex rounded-xl border-2 text-left text-ink transition-colors disabled:cursor-not-allowed disabled:opacity-50"
       :class="[
+        compact ? 'min-h-14 p-2 sm:min-h-16 sm:p-3' : 'min-h-16 p-3',
         stacked ? 'flex-col items-start gap-2' : 'items-center gap-3',
         model === option.value ? tone(option).tileOn : 'border-line bg-default hover:bg-sand'
       ]"
@@ -108,6 +129,7 @@ function tone(option: ChipOption<T>) {
         <span
           v-if="option.sub"
           class="text-sm leading-snug text-muted"
+          :class="compact ? 'max-sm:hidden' : ''"
         >{{ option.sub }}</span>
       </span>
     </button>

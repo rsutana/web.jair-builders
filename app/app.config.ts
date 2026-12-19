@@ -19,6 +19,12 @@ export default defineAppConfig({
         class: 'text-ink font-bold'
       }]
     },
+    // Larger tap area than the switch itself, for fingers.
+    switch: {
+      slots: {
+        base: 'relative before:absolute before:-inset-2.5'
+      }
+    },
     card: {
       slots: {
         root: 'bg-default ring-line rounded-2xl'

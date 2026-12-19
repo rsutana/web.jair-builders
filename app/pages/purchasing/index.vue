@@ -68,8 +68,8 @@ function onSaved() {
         :key="order.id"
         class="flex flex-wrap items-center gap-4 rounded-2xl bg-default p-4 ring ring-line"
       >
-        <div class="flex min-w-0 flex-1 flex-col gap-1">
-          <div class="flex items-center gap-2">
+        <div class="flex min-w-0 flex-1 flex-col gap-1 max-sm:basis-full">
+          <div class="flex flex-wrap items-center gap-2">
             <span class="font-display text-lg font-bold">{{ order.number }}</span>
             <UBadge
               :label="order.status_label"
@@ -99,6 +99,7 @@ function onSaved() {
           label="Mark ordered"
           color="secondary"
           variant="outline"
+          class="max-sm:flex-1"
           @click="markOrdered(order)"
         />
         <UButton
@@ -107,6 +108,7 @@ function onSaved() {
           label="Receive goods"
           icon="i-lucide-package-check"
           color="primary"
+          class="max-sm:flex-1"
         />
         <UBadge
           v-else-if="order.status === 'received'"

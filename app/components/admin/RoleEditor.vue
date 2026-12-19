@@ -84,7 +84,7 @@ const isOwnerRole = computed(() => editing.value === 'owner')
       class="flex flex-wrap items-center gap-3 rounded-2xl bg-default p-4 ring ring-line"
       :class="role.is_active ? '' : 'opacity-65'"
     >
-      <div class="flex min-w-0 flex-1 flex-col">
+      <div class="flex min-w-0 flex-1 flex-col max-sm:basis-full">
         <span class="font-semibold">{{ role.name }} <span class="text-sm font-normal text-muted">· {{ role.user_count ?? 0 }} user(s)</span></span>
         <span class="text-sm text-muted">{{ role.code === 'owner' ? 'Every permission' : `${role.permissions.length} permission(s)` }}{{ role.description ? ` · ${role.description}` : '' }}</span>
       </div>

@@ -112,38 +112,39 @@ async function complete() {
     :ui="{ content: 'max-w-4xl' }"
   >
     <template #body>
-      <div class="grid gap-6 sm:grid-cols-[1fr_300px]">
+      <div class="grid gap-4 sm:grid-cols-[1fr_300px] sm:gap-6">
         <div class="flex flex-col gap-4">
           <UiChipGroup
             v-model="method"
             :options="methods"
             look="tile"
+            compact
             label="Payment method"
           />
 
           <template v-if="behavior === 'cash'">
             <div class="grid grid-cols-2 gap-3">
-              <div class="rounded-2xl bg-default p-4 ring-2 ring-secondary-500">
+              <div class="rounded-2xl bg-default p-3 ring-2 ring-secondary-500 sm:p-4">
                 <div class="text-sm font-semibold text-muted">
                   Cash received
                 </div>
-                <div class="font-display text-3xl font-extrabold">
+                <div class="font-display text-xl font-extrabold sm:text-3xl">
                   {{ peso(cash) }}
                 </div>
               </div>
               <div
-                class="rounded-2xl p-4"
+                class="rounded-2xl p-3 sm:p-4"
                 :class="received && change < 0 ? 'bg-error-50 text-error-600' : 'bg-success-50 text-success'"
               >
                 <div class="text-sm font-semibold">
                   {{ received && change < 0 ? 'Still short' : 'Change to give' }}
                 </div>
-                <div class="font-display text-3xl font-extrabold">
+                <div class="font-display text-xl font-extrabold sm:text-3xl">
                   {{ peso(Math.abs(received ? change : 0)) }}
                 </div>
               </div>
             </div>
-            <div class="flex flex-wrap gap-2">
+            <div class="flex gap-2 max-sm:-mx-1 max-sm:overflow-x-auto max-sm:p-1 max-sm:[scrollbar-width:none] max-sm:*:shrink-0 sm:flex-wrap">
               <UButton
                 v-for="(amount, index) in quick"
                 :key="amount"
@@ -157,7 +158,7 @@ async function complete() {
           </template>
 
           <template v-else-if="behavior === 'reference'">
-            <div class="rounded-2xl bg-default p-4 ring-2 ring-secondary-500">
+            <div class="rounded-2xl bg-default p-3 ring-2 ring-secondary-500 sm:p-4">
               <div class="text-sm font-semibold text-muted">
                 {{ referenceLabel }}
               </div>
@@ -230,6 +231,8 @@ async function complete() {
       <div class="flex w-full gap-2">
         <UButton
           label="Back to cart"
+          icon="i-lucide-arrow-left"
+          :ui="{ label: 'max-sm:sr-only' }"
           color="neutral"
           variant="outline"
           size="xl"

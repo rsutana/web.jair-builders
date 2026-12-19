@@ -141,7 +141,7 @@ function statusColor(customer: Customer): 'success' | 'warning' | 'error' | 'neu
           >
             <button
               type="button"
-              class="flex min-h-16 w-full items-center gap-3 rounded-xl border-2 px-4 py-2 text-left"
+              class="flex min-h-16 w-full gap-x-3 gap-y-1.5 rounded-xl border-2 px-4 py-2 text-left max-sm:flex-col max-sm:items-start sm:items-center"
               :class="pos.customer?.id === customer.id ? 'border-secondary-500 bg-secondary-100' : 'border-line bg-default hover:bg-sand'"
               :aria-pressed="pos.customer?.id === customer.id"
               @click="pick(customer)"

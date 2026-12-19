@@ -82,6 +82,7 @@ async function save(status: 'draft' | 'ordered') {
           v-for="row in suggestions"
           :key="row.product.id"
           :label="`${row.product.name} · order ${qty(row.suggested, row.product.unit)}`"
+          :ui="{ label: 'whitespace-normal text-left' }"
           icon="i-lucide-plus"
           color="neutral"
           variant="outline"
@@ -123,9 +124,9 @@ async function save(status: 'draft' | 'ordered') {
       <li
         v-for="(line, index) in lines"
         :key="line.product.id"
-        class="grid grid-cols-[1fr_110px_130px_auto] items-end gap-2 rounded-xl bg-default p-3 ring ring-line"
+        class="grid grid-cols-[1fr_1fr_auto] items-end gap-2 sm:grid-cols-[1fr_110px_130px_auto] rounded-xl bg-default p-3 ring ring-line"
       >
-        <div class="flex flex-col">
+        <div class="flex flex-col max-sm:col-span-3">
           <span class="font-semibold">{{ line.product.name }}</span>
           <span class="text-sm text-muted">{{ qty(line.product.qty_available, line.product.unit) }} available · reorder at {{ qty(line.product.reorder_level, line.product.unit) }}</span>
         </div>
@@ -174,8 +175,8 @@ async function save(status: 'draft' | 'ordered') {
       :title="error.message"
     />
 
-    <div class="flex items-center gap-2">
-      <span class="me-auto font-display text-xl font-bold">{{ peso(total) }}</span>
+    <div class="flex flex-wrap items-center justify-end gap-2">
+      <span class="me-auto font-display text-xl font-bold max-sm:basis-full">{{ peso(total) }}</span>
       <UButton
         label="Cancel"
         color="neutral"

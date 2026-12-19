@@ -18,7 +18,7 @@ const print = usePrintWindow()
     <template #content>
       <div
         v-if="sale"
-        class="flex flex-col gap-5 p-6"
+        class="flex flex-col gap-5 overflow-y-auto p-4 sm:p-6"
       >
         <div class="flex items-center gap-3">
           <span class="flex size-12 items-center justify-center rounded-full bg-success-50 text-success">
@@ -36,7 +36,7 @@ const print = usePrintWindow()
             </h2>
           </div>
         </div>
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid gap-3 sm:grid-cols-3">
           <UiStatTile
             label="Total"
             :value="peso(sale.total)"
@@ -91,7 +91,7 @@ const print = usePrintWindow()
             label="New sale"
             color="primary"
             size="xl"
-            class="ms-auto min-w-44"
+            class="ms-auto min-w-44 max-sm:w-full"
             @click="emit('next'); open = false"
           />
         </div>

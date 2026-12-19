@@ -9,11 +9,11 @@ const time = computed(() => new Intl.DateTimeFormat('en-PH', { hour: '2-digit', 
 
 <template>
   <div class="flex min-h-svh flex-col bg-concrete lg:flex-row">
-    <aside class="flex flex-col justify-between gap-8 bg-secondary-500 p-8 text-white lg:w-[520px] lg:p-14">
+    <aside class="flex flex-col justify-between gap-8 bg-secondary-500 p-5 text-white sm:p-8 lg:w-[520px] lg:p-14">
       <div class="flex items-center gap-4">
-        <AppLogo class="size-16" />
+        <AppLogo class="size-12 sm:size-16" />
         <div>
-          <div class="font-display text-2xl font-bold">
+          <div class="font-display text-xl font-bold sm:text-2xl">
             Jair Builders, OPC
           </div>
           <div class="text-sm text-secondary-200">

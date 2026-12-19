@@ -141,13 +141,13 @@ async function saveLimit() {
           <li
             v-for="invoice in customer.invoices"
             :key="invoice.id"
-            class="flex items-center gap-3 rounded-xl bg-default p-3 ring ring-line"
+            class="flex items-center gap-3 rounded-xl bg-default p-3 ring ring-line max-sm:flex-wrap"
           >
-            <div class="flex min-w-0 flex-1 flex-col">
+            <div class="flex min-w-0 flex-1 flex-col max-sm:basis-full">
               <span class="font-semibold">{{ invoice.number }}</span>
               <span class="text-sm text-muted">Charged {{ shortDate(invoice.date) }} · due {{ shortDate(invoice.due_date) }} · {{ peso(invoice.total) }}</span>
             </div>
-            <span class="font-bold">{{ invoice.balance_due ? peso(invoice.balance_due) : '—' }}</span>
+            <span class="font-bold max-sm:flex-1">{{ invoice.balance_due ? peso(invoice.balance_due) : '—' }}</span>
             <UBadge
               :label="!invoice.balance_due ? 'Paid' : invoice.days_late ? `${invoice.days_late} days late` : `Due ${shortDate(invoice.due_date)}`"
               :color="!invoice.balance_due ? 'success' : invoice.days_late ? 'warning' : 'info'"
