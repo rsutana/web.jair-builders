@@ -115,7 +115,7 @@ function printIt() {
         />
         <template v-if="report">
           <div class="flex flex-wrap items-center gap-3">
-            <p class="flex-1 text-muted max-sm:basis-full">
+            <p class="grow basis-80 text-muted max-sm:basis-full">
               {{ report.description }}
             </p>
             <UiChipGroup
