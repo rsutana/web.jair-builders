@@ -49,6 +49,7 @@ const { sections, tab } = useTabSections([
   { label: 'Store', items: [
     { value: 'rules', label: 'Counter rules', icon: 'i-lucide-sliders-horizontal' },
     { value: 'business', label: 'Business and tax', icon: 'i-lucide-building-2' },
+    { value: 'categories', label: 'Product categories', icon: 'i-lucide-tags' },
     {
       value: 'lists',
       label: 'Lists',
@@ -119,21 +120,27 @@ const inclOptions = [
 
 // Users
 const adding = ref(false)
-const newUser = reactive({ name: '', username: '', email: '', role: 'clerk', pin: '' })
+const blankUser = { name: '', username: '', email: '', role: 'clerk', pin: '' }
+const newUser = reactive({ ...blankUser })
 const roleOptions = computed(() => (roles.value ?? []).filter(role => role.is_active).map(role => ({ ...toTile(role), icon: role.icon ?? 'i-lucide-user-cog' })))
-const { error: userError, run: runAddUser } = useAction()
+const { busy: addingUser, error: userError, run: runAddUser } = useAction()
 const secret = ref<{ name: string, password: string } | null>(null)
 const pinFor = ref<User | null>(null)
 const pinValue = ref('')
 const secretOpen = useOpenWhile(secret)
 const pinOpen = useOpenWhile(pinFor)
 
+function startAddUser() {
+  Object.assign(newUser, blankUser)
+  userError.value = null
+  adding.value = true
+}
+
 async function addUser() {
   const result = await runAddUser(() => api.post<{ data: User, temporary_password: string }>('/users', { ...newUser, email: newUser.email || null, pin: roleCanApprove(newUser.role) ? newUser.pin : null }))
   if (result) {
     secret.value = { name: result.data.name, password: result.temporary_password }
     adding.value = false
-    Object.assign(newUser, { name: '', username: '', email: '', role: 'clerk', pin: '' })
     refreshUsers()
   }
 }
@@ -194,79 +201,9 @@ async function startExport() {
               label="Add user"
               icon="i-lucide-user-plus"
               color="secondary"
-              @click="adding = !adding"
+              @click="startAddUser"
             />
           </div>
-          <form
-            v-if="adding"
-            class="grid gap-3 rounded-2xl bg-default p-4 ring ring-line sm:grid-cols-2"
-            novalidate
-            @submit.prevent="addUser"
-          >
-            <UFormField
-              label="Full name"
-              :error="userError?.field('name')"
-            >
-              <UInput
-                v-model="newUser.name"
-                class="w-full"
-              />
-            </UFormField>
-            <UFormField
-              label="Username"
-              :error="userError?.field('username')"
-            >
-              <UInput
-                v-model="newUser.username"
-                class="w-full"
-              />
-            </UFormField>
-            <UFormField
-              label="Email"
-              hint="optional, for password resets"
-              :error="userError?.field('email')"
-            >
-              <UInput
-                v-model="newUser.email"
-                type="email"
-                class="w-full"
-              />
-            </UFormField>
-            <UFormField
-              v-if="roleCanApprove(newUser.role)"
-              label="Owner PIN (4 digits)"
-              :error="userError?.field('pin')"
-            >
-              <UInput
-                v-model="newUser.pin"
-                type="password"
-                inputmode="numeric"
-                maxlength="4"
-                class="w-full"
-              />
-            </UFormField>
-            <div class="sm:col-span-2">
-              <UiChipGroup
-                v-model="newUser.role"
-                :options="roleOptions"
-                look="tile"
-                label="Role"
-              />
-            </div>
-            <div class="flex justify-end gap-2 sm:col-span-2">
-              <UButton
-                label="Cancel"
-                color="neutral"
-                variant="outline"
-                @click="adding = false"
-              />
-              <UButton
-                type="submit"
-                label="Create user"
-                color="primary"
-              />
-            </div>
-          </form>
 
           <div class="flex flex-col gap-2">
             <div
@@ -317,6 +254,8 @@ async function startExport() {
           v-else-if="tab === 'roles'"
           @changed="() => { refreshRoles(); refreshUsers(); reloadLookups() }"
         />
+
+        <AdminCategoryEditor v-else-if="tab === 'categories'" />
 
         <template v-else-if="tab === 'lists' && lookups">
           <p class="text-muted">
@@ -530,6 +469,104 @@ async function startExport() {
         </div>
       </div>
     </div>
+
+    <USlideover
+      v-model:open="adding"
+      title="Add user"
+      :ui="{ content: 'max-w-xl', body: 'bg-concrete' }"
+    >
+      <template #body>
+        <form
+          class="flex flex-col gap-4"
+          novalidate
+          @submit.prevent="addUser"
+        >
+          <UFormField
+            label="Full name"
+            required
+            :error="userError?.field('name')"
+          >
+            <UInput
+              v-model="newUser.name"
+              class="w-full"
+              autofocus
+            />
+          </UFormField>
+          <div class="grid grid-cols-1 items-start gap-x-3 gap-y-4 sm:grid-cols-2">
+            <UFormField
+              label="Username"
+              required
+              :error="userError?.field('username')"
+            >
+              <UInput
+                v-model="newUser.username"
+                autocomplete="off"
+                class="w-full"
+              />
+            </UFormField>
+            <UiField
+              label="Email"
+              hint="optional"
+              info="For password resets. Without one, the Owner resets the password here."
+              :error="userError?.field('email')"
+            >
+              <UInput
+                v-model="newUser.email"
+                type="email"
+                class="w-full"
+              />
+            </UiField>
+          </div>
+          <UFormField
+            label="Role"
+            required
+            :error="userError?.field('role')"
+          >
+            <UiChipGroup
+              v-model="newUser.role"
+              :options="roleOptions"
+              look="tile"
+              label="Role"
+            />
+          </UFormField>
+          <UiField
+            v-if="roleCanApprove(newUser.role)"
+            label="Owner PIN"
+            info="4 digits. Approves discounts, voids and other actions over the clerk limits."
+            :error="userError?.field('pin')"
+          >
+            <UInput
+              v-model="newUser.pin"
+              type="password"
+              inputmode="numeric"
+              maxlength="4"
+              autocomplete="off"
+              class="w-full"
+            />
+          </UiField>
+          <UAlert
+            v-if="userError && !Object.keys(userError.errors).length"
+            color="error"
+            variant="soft"
+            :title="userError.message"
+          />
+          <div class="flex justify-end gap-2">
+            <UButton
+              label="Cancel"
+              color="neutral"
+              variant="outline"
+              @click="adding = false"
+            />
+            <UButton
+              type="submit"
+              label="Create user"
+              color="primary"
+              :loading="addingUser"
+            />
+          </div>
+        </form>
+      </template>
+    </USlideover>
 
     <UModal
       v-model:open="secretOpen"

@@ -1,46 +1,72 @@
 <script setup lang="ts">
 import type { TableColumn, TableRow } from '@nuxt/ui'
+import type { SideNavGroup } from '~/components/ui/SideNav.vue'
 import type { Paginated, Product, ProductListMeta } from '~/types/api'
 
 definePageMeta({ permission: 'manage-products' })
 
-type Filter = 'all' | 'low' | 'out' | 'nocost'
-
 const api = useApi()
-const { load: loadCatalog } = useCatalog()
+const route = useRoute()
+const { categories, load: loadCatalog } = useCatalog()
 const search = ref('')
 const debouncedSearch = refDebounced(search, 250)
-const filter = ref<Filter>('all')
 const page = ref(1)
 const selected = ref<Product | null>(null)
 const panel = ref<'detail' | 'add' | null>(null)
 const importOpen = ref(false)
 
-watch([debouncedSearch, filter], () => {
+// The filters live in the URL (?filter=&category=) so refresh, back and bookmarks work; an unknown value means all.
+const filter = computed(() => ['low', 'out', 'nocost'].find(value => value === route.query.filter) ?? 'all')
+const category = computed(() => categories.value.find(({ id }) => String(id) === route.query.category)?.id)
+
+watch([debouncedSearch, filter, category], () => {
   page.value = 1
 })
+
+// Before the product list: a category in the URL is checked against the catalog.
+await loadCatalog()
 
 const { data, status, refresh } = await useAsyncData('products', () => api.get<Paginated<Product> & { meta: ProductListMeta }>('/products', {
   search: debouncedSearch.value || undefined,
   filter: filter.value,
+  category_id: category.value,
   page: page.value,
   per_page: 50
-}), { watch: [debouncedSearch, filter, page] })
-
-onMounted(loadCatalog)
+}), { watch: [debouncedSearch, filter, category, page] })
 
 const counts = computed(() => data.value?.meta.counts)
-// Low and out use the icon and color of their UiStockBadge in the table.
-const filters = computed(() => [
-  { value: 'all' as const, label: 'All', icon: 'i-lucide-package', count: counts.value?.all },
-  { value: 'low' as const, label: 'Low stock', icon: 'i-lucide-triangle-alert', tone: 'warning' as const, count: counts.value?.low },
-  { value: 'out' as const, label: 'Out of stock', icon: 'i-lucide-circle-x', tone: 'error' as const, count: counts.value?.out },
-  { value: 'nocost' as const, label: 'No cost yet', icon: 'i-lucide-circle-dollar-sign', count: counts.value?.nocost }
+
+function filterLink(query: { filter?: string, category?: number }) {
+  return { path: '/products', query }
+}
+
+/** Two choices that work together: each link changes its own and keeps the other. */
+const groups = computed<SideNavGroup[]>(() => [
+  {
+    label: 'Products',
+    active: filter.value,
+    items: [
+      { value: 'all', label: 'All products', icon: 'i-lucide-package', count: counts.value?.all },
+      { value: 'low', label: 'Low stock', icon: 'i-lucide-triangle-alert', count: counts.value?.low },
+      { value: 'out', label: 'Out of stock', icon: 'i-lucide-circle-x', count: counts.value?.out },
+      { value: 'nocost', label: 'No cost yet', icon: 'i-lucide-circle-dollar-sign', count: counts.value?.nocost }
+    ].map(item => ({ ...item, to: filterLink({ filter: item.value === 'all' ? undefined : item.value, category: category.value }) }))
+  },
+  {
+    label: 'Category',
+    active: String(category.value ?? 'all'),
+    items: [{ id: undefined, name: 'All categories', icon: 'i-lucide-tags' }, ...categories.value].map(({ id, name, icon }) => ({
+      value: String(id ?? 'all'),
+      label: name,
+      icon: icon ?? DEFAULT_CATEGORY_ICON,
+      to: filterLink({ filter: filter.value === 'all' ? undefined : filter.value, category: id })
+    }))
+  }
 ])
 
 const columns: TableColumn<Product>[] = [
-  { accessorKey: 'name', header: 'Product' },
-  { accessorKey: 'category', header: 'Category', meta: hideBelow.xl },
+  { accessorKey: 'name', header: 'Product', meta: mainColumn },
+  { accessorKey: 'category', header: 'Category', meta: hideBelow['2xl'] },
   { accessorKey: 'qty_available', header: () => h('span', { class: 'block text-right' }, 'Available') },
   { accessorKey: 'average_cost', header: () => h('span', { class: 'block text-right' }, 'Cost'), meta: hideBelow.md },
   { accessorKey: 'price', header: () => h('span', { class: 'block text-right' }, 'Price') },
@@ -63,11 +89,11 @@ function onUpdated(product: Product) {
   refresh()
 }
 
-function onCreated(product: Product) {
-  filter.value = 'all'
+async function onCreated(product: Product) {
   search.value = ''
   selected.value = product
   panel.value = 'detail'
+  await navigateTo(filterLink({}))
   refresh()
 }
 
@@ -96,78 +122,81 @@ function availableClass(product: Product): string {
       />
     </template>
 
-    <template #toolbar>
-      <div class="flex w-full flex-wrap items-center gap-3 py-2">
+    <div class="flex flex-col gap-5 xl:grid xl:grid-cols-[240px_1fr]">
+      <UiSideNav
+        label="Filter products"
+        :groups="groups"
+      />
+
+      <div class="flex min-w-0 flex-col gap-4">
         <UInput
           v-model="search"
           icon="i-lucide-search"
           placeholder="Search name, SKU or scan barcode"
-          class="w-full sm:max-w-xs"
+          class="w-full sm:max-w-sm"
           aria-label="Search products"
         />
-        <UiChipGroup
-          v-model="filter"
-          :options="filters"
-          label="Filter products"
-          scroll
+
+        <!-- Replaces the table: inside it the box would sit in another box. -->
+        <UEmpty
+          v-if="data && !data.data.length"
+          icon="i-lucide-package-search"
+          title="No products match"
+          description="Try another search or filter."
+          :loading="status === 'pending'"
         />
-      </div>
-    </template>
+        <div
+          v-else
+          class="overflow-hidden rounded-2xl bg-default ring ring-line"
+        >
+          <UTable
+            :data="data?.data ?? []"
+            :columns="columns"
+            :loading="status === 'pending'"
+            :ui="{ th: 'px-2 first:ps-3', td: 'px-2 first:ps-3 py-2.5 text-[15px]' }"
+            @select="open"
+          >
+            <template #name-cell="{ row }">
+              <div class="flex flex-col">
+                <span class="font-semibold whitespace-normal text-highlighted">{{ row.original.name }}</span>
+                <span class="text-sm whitespace-normal text-muted">{{ row.original.sku }}<span class="2xl:hidden"> · {{ row.original.category?.name }}</span></span>
+              </div>
+            </template>
+            <template #category-cell="{ row }">
+              {{ row.original.category?.name }}
+            </template>
+            <template #qty_available-cell="{ row }">
+              <span
+                class="block text-right font-bold"
+                :class="availableClass(row.original)"
+              >{{ qty(row.original.qty_available, row.original.unit) }}</span>
+            </template>
+            <template #average_cost-cell="{ row }">
+              <span class="block text-right">{{ row.original.average_cost == null ? 'Not received' : peso(row.original.average_cost) }}</span>
+            </template>
+            <template #price-cell="{ row }">
+              <span class="block text-right font-semibold">{{ peso(row.original.price) }}</span>
+            </template>
+            <template #margin_pct-cell="{ row }">
+              <span class="block text-right">{{ percent(row.original.margin_pct) }}</span>
+            </template>
+            <template #stock_status-cell="{ row }">
+              <UiStockBadge :status="row.original.stock_status" />
+            </template>
+          </UTable>
+        </div>
 
-    <div class="overflow-hidden rounded-2xl bg-default ring ring-line">
-      <UTable
-        :data="data?.data ?? []"
-        :columns="columns"
-        :loading="status === 'pending'"
-        :ui="{ td: 'py-3 text-[15px] max-sm:px-3', th: 'text-sm max-sm:px-3' }"
-        @select="open"
-      >
-        <template #name-cell="{ row }">
-          <div class="flex flex-col">
-            <span class="font-semibold whitespace-normal text-highlighted">{{ row.original.name }}</span>
-            <span class="text-sm whitespace-normal text-muted">{{ row.original.sku }}<span class="xl:hidden"> · {{ row.original.category?.name }}</span></span>
-          </div>
-        </template>
-        <template #category-cell="{ row }">
-          {{ row.original.category?.name }}
-        </template>
-        <template #qty_available-cell="{ row }">
-          <span
-            class="block text-right font-bold"
-            :class="availableClass(row.original)"
-          >{{ qty(row.original.qty_available, row.original.unit) }}</span>
-        </template>
-        <template #average_cost-cell="{ row }">
-          <span class="block text-right">{{ row.original.average_cost == null ? 'Not received' : peso(row.original.average_cost) }}</span>
-        </template>
-        <template #price-cell="{ row }">
-          <span class="block text-right font-semibold">{{ peso(row.original.price) }}</span>
-        </template>
-        <template #margin_pct-cell="{ row }">
-          <span class="block text-right">{{ percent(row.original.margin_pct) }}</span>
-        </template>
-        <template #stock_status-cell="{ row }">
-          <UiStockBadge :status="row.original.stock_status" />
-        </template>
-        <template #empty>
-          <UEmpty
-            icon="i-lucide-package-search"
-            title="No products match"
-            description="Try another search or filter."
+        <div
+          v-if="(data?.meta.last_page ?? 1) > 1"
+          class="flex justify-end"
+        >
+          <UPagination
+            v-model:page="page"
+            :total="data?.meta.total ?? 0"
+            :items-per-page="data?.meta.per_page ?? 50"
           />
-        </template>
-      </UTable>
-    </div>
-
-    <div
-      v-if="(data?.meta.last_page ?? 1) > 1"
-      class="flex justify-end"
-    >
-      <UPagination
-        v-model:page="page"
-        :total="data?.meta.total ?? 0"
-        :items-per-page="data?.meta.per_page ?? 50"
-      />
+        </div>
+      </div>
     </div>
 
     <USlideover

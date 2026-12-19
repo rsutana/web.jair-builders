@@ -321,7 +321,7 @@ const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, 
         <table class="w-full text-[15px] md:min-w-[700px]">
           <thead>
             <tr class="border-b border-line text-left text-sm text-muted">
-              <th class="p-3 font-semibold">
+              <th class="w-full p-3 md:w-auto font-semibold">
                 Product
               </th>
               <th class="p-3 text-right font-semibold">

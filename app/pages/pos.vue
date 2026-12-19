@@ -57,8 +57,8 @@ onMounted(async () => {
 })
 
 const categoryOptions = computed(() => [
-  { value: 'all' as const, label: 'All' },
-  ...categories.value.map(c => ({ value: c.id, label: c.name }))
+  { value: 'all' as const, label: 'All', icon: 'i-lucide-layout-grid' },
+  ...categories.value.map(c => ({ value: c.id, label: c.name, icon: c.icon ?? DEFAULT_CATEGORY_ICON }))
 ])
 
 const shown = computed(() => {
@@ -198,6 +198,7 @@ const overrideReasons = ['Bulk or regular buyer', 'Price match', 'Damaged packag
             icon="i-lucide-package-search"
             title="No products match"
             description="Check the spelling or scan again."
+            class="m-px"
           />
           <div class="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 lg:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]">
             <button
@@ -264,25 +265,42 @@ const overrideReasons = ['Bulk or regular buyer', 'Price match', 'Damaged packag
         </button>
 
         <div class="min-h-0 flex-1 overflow-y-auto">
-          <UEmpty
+          <div
             v-if="pos.isEmpty"
-            icon="i-lucide-shopping-cart"
-            title="Cart is empty"
-            description="Tap a product or scan a barcode."
-          />
+            class="flex min-h-full p-3"
+          >
+            <UEmpty
+              icon="i-lucide-shopping-cart"
+              title="Cart is empty"
+              description="Tap a product or scan a barcode."
+              class="flex-1"
+            />
+          </div>
           <ul class="divide-y divide-default">
             <li
               v-for="line in pos.lines"
               :key="line.product.id"
-              class="flex items-center gap-2 px-3 py-2.5"
+              class="flex items-center gap-2 px-3 py-2"
             >
               <button
                 type="button"
-                class="flex min-w-0 flex-1 flex-col text-left"
+                class="flex min-h-12 min-w-0 flex-1 cursor-pointer flex-col justify-center rounded-lg border border-line bg-sand px-3 py-1.5 text-left transition-colors hover:border-secondary-500 hover:bg-secondary-50 focus-visible:outline-2 focus-visible:outline-secondary-500 active:bg-secondary-100"
                 @click="openLine(line.product)"
               >
-                <span class="font-semibold max-sm:line-clamp-2 sm:truncate">{{ line.product.name }}</span>
-                <span class="text-sm text-muted">{{ qty(line.qty, line.product.unit) }} × {{ peso(pos.quoteLine(line.product.id)?.unit_price ?? line.product.price) }}</span>
+                <span class="flex items-start justify-between gap-3">
+                  <span class="min-w-0 font-semibold max-sm:line-clamp-2 sm:truncate">{{ line.product.name }}</span>
+                  <span class="flex shrink-0 items-center gap-1 text-sm leading-6 font-semibold text-secondary-500">
+                    <UIcon
+                      name="i-lucide-pencil"
+                      class="size-4"
+                    />
+                    Edit
+                  </span>
+                </span>
+                <span class="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <span class="text-sm text-muted">{{ qty(line.qty, line.product.unit) }} × {{ peso(pos.quoteLine(line.product.id)?.unit_price ?? line.product.price) }}</span>
+                  <span class="ms-auto font-bold">{{ peso(pos.quoteLine(line.product.id)?.line_total) }}</span>
+                </span>
                 <span
                   v-if="lineTag(line.product.id)"
                   class="text-xs font-semibold"
@@ -309,7 +327,6 @@ const overrideReasons = ['Bulk or regular buyer', 'Price match', 'Damaged packag
                   @click="pos.setLine(line.product, line.qty + 1, line.discount_pct)"
                 />
               </template>
-              <span class="w-24 text-right font-bold max-sm:w-20">{{ peso(pos.quoteLine(line.product.id)?.line_total) }}</span>
             </li>
           </ul>
         </div>

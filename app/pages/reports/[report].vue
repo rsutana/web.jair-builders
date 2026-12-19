@@ -31,11 +31,12 @@ const groups = computed(() => {
   }))
 })
 
+// Same icons as the date filters on the dashboard and /sales.
 const periods = [
-  { value: 'today' as const, label: 'Today' },
-  { value: 'week' as const, label: 'Last 7 days' },
-  { value: 'mtd' as const, label: 'Month to date' },
-  { value: 'last-month' as const, label: 'Last month' }
+  { value: 'today' as const, label: 'Today', icon: 'i-lucide-sun' },
+  { value: 'week' as const, label: 'Last 7 days', icon: 'i-lucide-calendar-range' },
+  { value: 'mtd' as const, label: 'Month to date', icon: 'i-lucide-calendar-days' },
+  { value: 'last-month' as const, label: 'Last month', icon: 'i-lucide-history' }
 ]
 
 const rows = computed(() => {
@@ -127,8 +128,14 @@ function printIt() {
             />
             <span
               v-else
-              class="text-sm font-semibold text-muted"
-            >{{ report.period_label }}</span>
+              class="inline-flex items-center gap-1.5 text-sm font-semibold text-muted"
+            >
+              <UIcon
+                name="i-lucide-calendar-clock"
+                class="size-4 shrink-0"
+              />
+              {{ report.period_label }}
+            </span>
           </div>
           <span
             v-if="report.periodic"
@@ -136,21 +143,14 @@ function printIt() {
           >{{ report.period_label }}</span>
 
           <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            <div
+            <UiStatTile
               v-for="kpi in report.kpis"
               :key="kpi.label"
-              class="@container rounded-2xl bg-default p-4 ring ring-line"
-            >
-              <div class="text-sm font-semibold text-muted">
-                {{ kpi.label }}
-              </div>
-              <div
-                class="font-display text-lg font-extrabold @[175px]:text-2xl"
-                :class="tone(kpi.tone)"
-              >
-                {{ formatCell(kpi.value, kpi.type) }}
-              </div>
-            </div>
+              :label="kpi.label"
+              :icon="kpi.icon"
+              :tone="kpi.tone"
+              :value="formatCell(kpi.value, kpi.type)"
+            />
           </div>
 
           <div

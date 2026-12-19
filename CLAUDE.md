@@ -28,14 +28,26 @@ Design source and phases: see `../CLAUDE.md`. Load the `nuxt-ui` skill before UI
 - Use semantic classes (`text-muted`, `bg-elevated`, `bg-secondary-500`); ESLint rejects raw palette colors (`bg-steel-500`, `text-gray-500`).
 - Fonts: **Archivo** (`font-display`, headings and big money) + **Inter** body; tabular numbers everywhere.
 - Form fields: explanations go in `<UiField info="…">` (an (i) popover after the label, opens on tap), **never `help=` under the input**: it wraps and breaks row alignment. `hint` only for short tags like "optional". Multi-column field rows use `items-end`.
-- Touch: POS buttons 56px (`size="xl"`, `h-14`), keypad keys 64px, back-office controls 48px, ≥8px gaps. Destructive actions are `color="error"` and confirm first.
+- Touch: POS buttons 56px (`size="xl"`, `h-14`), keypad keys 64px (48px on phones), back-office controls 48px, ≥8px gaps. Destructive actions are `color="error"` and confirm first.
 - Formatting helpers (`app/utils/format.ts`): `peso()`, `qty(amount, unit)` (quantities always show their unit), `signedQty()`, `percent()`, `when()`.
+
+## Small screens
+
+Every screen works from 360px wide; the counter (1366×768) is the main layout, so add `max-*:` rules instead of changing it.
+
+- Nothing scrolls sideways except report tables (first column stays put) and filter pills (`UiChipGroup scroll`, one row below lg). Grid columns that hold a scroller need `minmax(0,1fr)`.
+- Tables: secondary columns get `meta: hideBelow.md | .xl | ['2xl']`, the main one `meta: mainColumn` (`app/utils/table.ts`); repeat what matters under the main cell (`md:hidden`). Wide edit tables turn into cards (`AdminListEditor`).
+- `AppPagePanel` moves `#actions` to its own row below 768px. Cards with their own overflow never shrink below xl.
+- `/pos` shows products or cart below md, `/sales` list or receipt below lg, each with a back button.
+- Choice tiles go one per row on phones; `compact` keeps the columns and drops the descriptions (pay sheet, Owner PIN).
+- Inputs stay 16px on phones (smaller text makes iPhones zoom in). The Owner PIN pad must fit at 390×664 (iPhone Safari with its bars); the pay keypad scrolls its last rows there.
 
 ## Shared UI
 
-- `UiTouchKeypad` (v-model text buffer; `allow-decimal`, `extra='00'|'±'`; logic in `utils/keypad.ts` `pressKey()`), `UiChipGroup` (pill filters with counts and an optional `icon` colored by `tone`, or `look="tile"` choice tiles: tinted icon box + bold name + one-line `sub`, colored by `tone`; 3+ `columns` stack the icon on top. Every choice between options uses tiles; build lookup ones with `useLookups().tiles(name, filter?)` or `toTile(row)`, local ones with `icon`/`tone`/`sub` inline), `UiSideNav` (left panel switching sections of a page: grouped links with an icon each, `active` value from the URL, optional `children` sub-menu, always shown with a chevron to fold it, optional `count`; Reports, Admin and Stock, inside `grid lg:grid-cols-[240px_1fr]` with a `min-w-0` content column), `UiStockBadge`, `UiRestricted` (cost for owners, "Restricted" otherwise), `UiStatTile` (KPI tile; optional `icon` in a box tinted by `tone`; the box alone is `UiStatIcon`, used by the dashboard KPI links), `UiBarcode` (EAN-13/UPC-A as SVG via `utils/ean13.ts`, `bar-height` prop; slot shown for other codes), `UiField` (`UFormField` + `info` → (i) popover after the label; all other props pass through).
+- `UiTouchKeypad` (v-model text buffer; `allow-decimal`, `extra='00'|'±'`; logic in `utils/keypad.ts` `pressKey()`), `UiChipGroup` (pill filters with counts and an optional `icon` colored by `tone`, or `look="tile"` choice tiles: tinted icon box + bold name + one-line `sub`, colored by `tone`; 3+ `columns` stack the icon on top. Every choice between options uses tiles; build lookup ones with `useLookups().tiles(name, filter?)` or `toTile(row)`, local ones with `icon`/`tone`/`sub` inline), `UiSideNav` (left panel switching sections of a page: grouped links with an icon each, `active` value from the URL, optional `children` sub-menu, always shown with a chevron to fold it, optional `count`; give each group its own `active` when the panel holds filters that combine, as in Products; Reports, Admin, Stock and Products, inside `flex flex-col gap-5 xl:grid xl:grid-cols-[240px_1fr]` with a `min-w-0` content column; below xl it is one sticky button that drops the links down), `UiStockBadge`, `UiRestricted` (cost for owners, "Restricted" otherwise), `UiStatTile` (KPI tile, also on every report; optional `icon` in a box tinted by `tone`, above the label on narrow tiles; the box alone is `UiStatIcon`, used by the dashboard KPI links), `UiBarcode` (EAN-13/UPC-A as SVG via `utils/ean13.ts`, `bar-height` prop; slot shown for other codes), `UiField` (`UFormField` + `info` → (i) popover after the label; all other props pass through).
 - **All option lists come from `useLookups()`** (`GET /lookups`, loaded by the auth middleware): `options('units')`, `options('payment-methods', r => r.is_pos)`, `label('payment-methods', code)`, `find(...)`, `tiles('adjustment-reasons')`. Never hardcode units, methods, reasons, statuses or types; drive behavior from row flags (`behavior`, `min_reference_length`, `reference_label`, `is_pin_required`, `allows_decimal`). Codes are plain `string`s in `types/api.ts`.
 - Admin → **Roles** (`AdminRoleEditor`, `/roles`) and **Lists** (`AdminListEditor`, generic editor for every lookup via `/lookups/{list}`); PIN rules toggle `authorization-actions` rows directly.
+- Admin → **Product categories** (`AdminCategoryEditor`, `/categories`): table + slideover for add/edit. A category's `icon` shows on the POS filter and the Products side panel; fall back to `DEFAULT_CATEGORY_ICON`. Icon choices for pickers live in `utils/icons.ts` (`ICON_ITEMS`, `CATEGORY_ICON_ITEMS`).
 - `AppOwnerPinModal`: lists `RequiredAuthorization`s, reason chips (or `preset-reason`), 4-dot PIN pad; one PIN posts one `POST /authorizations` per requirement and emits the granted authorizations. `utils/authorizations.ts` `uncovered()` mirrors the server matcher for UX.
 - POS cart lives in `stores/pos.ts`: every change is re-quoted by the server; a change needing the PIN stays `pending` and rolls back on cancel. Sales are posted with an `Idempotency-Key` generated when the pay sheet opens.
 - Print views: `/print/receipt/:id` (80 mm, `?reprint=1`), `/print/invoice/:id` (A4), `/print/statement/:id` and `/print/label/:id` (50 × 30 mm barcode stickers, copies picked on the page, no auto-print) open in a new window via `usePrintWindow()` and call `window.print()`.
@@ -56,7 +68,7 @@ Logic used by 2+ pages/components lives here; pages and components keep only wir
 | `useSectionScroll(root, ids, target)` | long page with a `UiSideNav` sub-menu: scrolls the panel body to the section in the URL (`/admin?tab=lists&list=units`; never `#hash` or `scrollIntoView`, they shift the app shell) → `{ current, jump }`, `current` follows the user's scrolling |
 | `useTabSections(groups)` | page sections for `UiSideNav`, open one kept in `?tab=` → `{ sections, tab }`; unknown tab opens the first |
 | `useLookups()` | option lists (`options`, `label`, `find`, `rows`) |
-| `useCatalog()` | categories + suppliers, cached per session |
+| `useCatalog()` | categories + suppliers, cached per session; `reloadCategories()` after a category changes |
 | `useStoreSettings()` | `GET /store` (business details, counter rules), cached |
 | `useNavigation()` / `useNavBadges()` | sidebar items + badge counts |
 
@@ -64,8 +76,8 @@ List searches use VueUse `refDebounced(search, 250)` directly (no wrapper).
 
 ## Screens
 
-`/login`, `/forgot-password`, `/reset-password`, `/account/password` (auth layout) · `/pos`, `/sales` (counter layout) · `/dashboard`, `/products`, `/stock?tab=onhand|damaged|ledger`, `/purchasing`, `/purchasing/receive/:id|direct`, `/customers`, `/reports/:report`, `/admin?tab=users|roles|rules|business|lists|backups` (`&list=units` etc. scrolls to one list) (back office) · `/print/receipt/:id`, `/print/invoice/:id`, `/print/statement/:id`, `/print/label/:id`.
-Reports render generically from the API's `columns[].type` via `utils/report-format.ts` `formatCell()`. Sidebar badges come from `GET /nav-counts` (`useNavBadges()`).
+`/login`, `/forgot-password`, `/reset-password`, `/account/password` (auth layout) · `/pos`, `/sales` (counter layout) · `/dashboard`, `/products?filter=low|out|nocost&category=<id>`, `/stock?tab=onhand|damaged|ledger`, `/purchasing`, `/purchasing/receive/:id|direct`, `/customers`, `/reports/:report`, `/admin?tab=users|roles|rules|business|categories|lists|backups` (`&list=units` etc. scrolls to one list) (back office) · `/print/receipt/:id`, `/print/invoice/:id`, `/print/statement/:id`, `/print/label/:id`.
+Reports render generically from the API's `columns[].type` via `utils/report-format.ts` `formatCell()`; KPI icons come from the API (`kpis[].icon`). Sidebar badges come from `GET /nav-counts` (`useNavBadges()`).
 
 ## Conventions
 

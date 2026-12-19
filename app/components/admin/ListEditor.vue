@@ -35,11 +35,6 @@ const TONE_ITEMS = [
   { value: 'secondary', label: 'Steel' }, { value: 'success', label: 'Green' }, { value: 'warning', label: 'Caution' },
   { value: 'error', label: 'Red' }, { value: 'primary', label: 'Hi-vis' }, { value: 'neutral', label: 'Grey' }
 ]
-const ICON_ITEMS = [
-  'tag', 'package', 'package-x', 'package-plus', 'package-search', 'package-check', 'calendar-x', 'shield-alert', 'shield-check',
-  'clipboard-check', 'clipboard-list', 'flag', 'wrench', 'hammer', 'truck', 'recycle', 'gift', 'ban', 'banknote', 'credit-card',
-  'smartphone', 'landmark', 'wallet', 'notebook-pen', 'building-2', 'user', 'users', 'hard-hat', 'circle-help'
-].map(name => ({ value: `i-lucide-${name}`, label: name.replaceAll('-', ' '), icon: `i-lucide-${name}` }))
 
 function lookOf(row: Partial<LookupRow>): Record<string, unknown> {
   return hasLook.value ? Object.fromEntries(LOOK_FIELDS.map(f => [f, row[f] ?? null])) : {}
@@ -105,8 +100,8 @@ async function add() {
   })
 }
 
-/** Below lg each table row becomes a card: cells stack, named by their `data-label`. */
-const CELL = 'py-2 pe-2 max-lg:block max-lg:p-0 max-lg:before:mb-1 max-lg:before:block max-lg:before:text-sm max-lg:before:text-muted max-lg:before:content-[attr(data-label)]'
+/** Below xl each table row becomes a card: cells stack, named by their `data-label`. */
+const CELL = 'py-2 pe-2 max-xl:block max-xl:p-0 max-xl:before:mb-1 max-xl:before:block max-xl:before:text-sm max-xl:before:text-muted max-xl:before:content-[attr(data-label)]'
 </script>
 
 <template>
@@ -126,8 +121,8 @@ const CELL = 'py-2 pe-2 max-lg:block max-lg:p-0 max-lg:before:mb-1 max-lg:before
     </div>
 
     <div class="overflow-x-auto">
-      <table class="w-full text-[15px] max-lg:block lg:min-w-[640px]">
-        <thead class="max-lg:hidden">
+      <table class="w-full text-[15px] max-xl:block xl:min-w-[640px]">
+        <thead class="max-xl:hidden">
           <tr class="border-b border-line text-left text-sm text-muted">
             <th class="py-2 pe-2 font-semibold">
               Name
@@ -159,16 +154,16 @@ const CELL = 'py-2 pe-2 max-lg:block max-lg:p-0 max-lg:before:mb-1 max-lg:before
             </th>
           </tr>
         </thead>
-        <tbody class="max-lg:block">
+        <tbody class="max-xl:block">
           <tr
             v-for="row in list.rows"
             :key="row.code"
-            class="border-b border-muted align-middle max-lg:grid max-lg:grid-cols-2 max-lg:gap-3 max-lg:py-4"
+            class="border-b border-muted align-middle max-xl:grid max-xl:grid-cols-2 max-xl:gap-3 max-xl:py-4"
           >
             <td
               data-label="Name"
               :class="CELL"
-              class="max-lg:col-span-2"
+              class="max-xl:col-span-2"
             >
               <UInput
                 v-model="(draft(row).name as string)"
@@ -180,7 +175,7 @@ const CELL = 'py-2 pe-2 max-lg:block max-lg:p-0 max-lg:before:mb-1 max-lg:before
                 v-model="(draft(row).description as string)"
                 placeholder="One-line description"
                 size="sm"
-                :ui="{ base: 'max-lg:text-base' }"
+                :ui="{ base: 'max-xl:text-base' }"
                 class="mt-1 w-full min-w-40"
                 :aria-label="`Description of ${row.code}`"
               />
@@ -190,7 +185,7 @@ const CELL = 'py-2 pe-2 max-lg:block max-lg:p-0 max-lg:before:mb-1 max-lg:before
               v-if="hasLook"
               data-label="Icon and color"
               :class="CELL"
-              class="max-lg:col-span-2"
+              class="max-xl:col-span-2"
             >
               <div class="flex gap-2">
                 <USelectMenu
@@ -199,7 +194,7 @@ const CELL = 'py-2 pe-2 max-lg:block max-lg:p-0 max-lg:before:mb-1 max-lg:before
                   value-key="value"
                   :icon="(draft(row).icon as string) || undefined"
                   :search-input="{ placeholder: 'Find icon' }"
-                  class="w-40 max-lg:flex-1"
+                  class="w-40 max-xl:flex-1"
                   :aria-label="`Icon of ${row.code}`"
                 />
                 <USelect
@@ -266,7 +261,7 @@ const CELL = 'py-2 pe-2 max-lg:block max-lg:p-0 max-lg:before:mb-1 max-lg:before
                 :aria-label="`${row.name} in use`"
               />
             </td>
-            <td class="py-2 text-right whitespace-nowrap max-lg:col-span-2 max-lg:p-0">
+            <td class="py-2 text-right whitespace-nowrap max-xl:col-span-2 max-xl:p-0">
               <UButton
                 label="Save"
                 color="secondary"

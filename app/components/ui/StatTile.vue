@@ -6,7 +6,7 @@ withDefaults(defineProps<{
   value: string
   sub?: string
   tone?: StatTone
-  /** Iconify name, shown in a box tinted by `tone`. */
+  /** Iconify name, shown in a box tinted by `tone`; sits above the label on narrow tiles. */
   icon?: string
 }>(), { tone: 'default' })
 </script>
@@ -14,7 +14,7 @@ withDefaults(defineProps<{
 <template>
   <div class="@container flex flex-col gap-1 rounded-2xl bg-default p-4 ring ring-line">
     <div
-      class="flex items-center gap-2.5"
+      class="flex flex-col items-start gap-2 @[160px]:flex-row @[160px]:items-center @[160px]:gap-2.5"
       :class="icon ? 'mb-1' : ''"
     >
       <UiStatIcon

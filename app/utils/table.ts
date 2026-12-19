@@ -7,3 +7,6 @@ export const hideBelow = {
   'xl': { class: { th: 'max-xl:hidden', td: 'max-xl:hidden' } },
   '2xl': { class: { th: 'max-2xl:hidden', td: 'max-2xl:hidden' } }
 }
+
+/** `meta` for the main column: takes the free width on phones, so names wrap less. */
+export const mainColumn = { class: { th: 'max-md:w-full', td: '' } }

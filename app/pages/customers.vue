@@ -41,7 +41,7 @@ const filters = computed(() => [
 ])
 
 const columns: TableColumn<Customer>[] = [
-  { accessorKey: 'name', header: 'Customer' },
+  { accessorKey: 'name', header: 'Customer', meta: mainColumn },
   { accessorKey: 'phone', header: 'Phone', meta: hideBelow.xl },
   { accessorKey: 'terms_label', header: 'Terms', meta: hideBelow.md },
   { accessorKey: 'balance', header: () => h('span', { class: 'block text-right' }, 'Balance') },

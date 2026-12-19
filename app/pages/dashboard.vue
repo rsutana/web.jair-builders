@@ -172,7 +172,7 @@ const attentionOpen = ref(false)
           <table class="w-full text-[15px]">
             <thead>
               <tr class="border-b border-line text-left text-sm text-muted">
-                <th class="py-2 font-semibold">
+                <th class="w-full py-2 md:w-auto font-semibold">
                   Product
                 </th><th class="py-2 text-right font-semibold">
                   Available

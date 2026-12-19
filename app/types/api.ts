@@ -78,6 +78,10 @@ export interface Category {
   id: number
   name: string
   slug: string
+  icon: string | null
+  sort_order: number
+  /** Only in `GET /categories`. */
+  product_count?: number
 }
 
 export interface Supplier {
@@ -506,7 +510,7 @@ export interface Report {
   columns: ReportColumn[]
   rows: Record<string, string | number | null>[]
   totals: Record<string, string | number | null> | null
-  kpis: { label: string, value: string | number | null, type: ReportColumnType, tone: 'default' | 'success' | 'warning' | 'error' }[]
+  kpis: { label: string, value: string | number | null, type: ReportColumnType, icon: string, tone: 'default' | 'success' | 'warning' | 'error' }[]
   note: string
 }
 

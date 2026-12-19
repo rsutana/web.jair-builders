@@ -9,21 +9,32 @@ export interface SideNavItem extends SideNavLink {
   /** Sub-menu, always open until the user folds it: opens the item at one part of a long section. */
   children?: SideNavLink[]
 }
-export interface SideNavGroup { label: string, items: SideNavItem[] }
+export interface SideNavGroup {
+  label: string
+  items: SideNavItem[]
+  /** Open item of this group, for panels where every group has its own choice (filters). Wins over the `active` prop. */
+  active?: string
+}
 
 /**
  * Left panel that switches sections of a back-office page: grouped links, an icon each.
- * Below xl it is one button naming the open section, stuck to the top, that drops the same links down.
+ * Below xl it is one button naming the open section (or the choice of every group), stuck to the top, that drops the same links down.
  */
-const props = defineProps<{ label: string, groups: SideNavGroup[], active: string, activeChild?: string }>()
+const props = defineProps<{ label: string, groups: SideNavGroup[], active?: string, activeChild?: string }>()
 /** A sub-menu link was pressed, also when its URL is already open. */
 const emit = defineEmits<{ selectChild: [value: string] }>()
 
 const nav = useTemplateRef<HTMLElement>('nav')
 const list = useTemplateRef<HTMLElement>('list')
 const isOpen = ref(false)
-const current = computed(() => props.groups.flatMap(group => group.items).find(item => item.value === props.active))
-const currentChild = computed(() => current.value?.children?.find(child => child.value === props.activeChild))
+const current = computed(() => props.groups.flatMap(group => group.items.filter(item => isActive(group, item))))
+const currentChild = computed(() => current.value[0]?.children?.find(child => child.value === props.activeChild))
+/** What the button says after the first choice. */
+const currentRest = computed(() => [...current.value.slice(1), currentChild.value].flatMap(link => link ? [link.label] : []))
+
+function isActive(group: SideNavGroup, item: SideNavItem): boolean {
+  return (group.active ?? props.active) === item.value
+}
 
 onClickOutside(nav, () => {
   isOpen.value = false
@@ -50,7 +61,7 @@ function reveal() {
 }
 
 onMounted(reveal)
-watch([() => props.active, () => props.activeChild, folded, isOpen], reveal, { flush: 'post' })
+watch([() => current.value.map(item => item.value).join(), () => props.activeChild, folded, isOpen], reveal, { flush: 'post' })
 </script>
 
 <template>
@@ -68,14 +79,14 @@ watch([() => props.active, () => props.activeChild, folded, isOpen], reveal, { f
       @click="isOpen = !isOpen"
     >
       <UIcon
-        v-if="current"
-        :name="current.icon"
+        v-if="current[0]"
+        :name="current[0].icon"
         class="size-5 shrink-0"
       />
-      <span class="min-w-0 flex-1 truncate">{{ current?.label }}<span
-        v-if="currentChild"
+      <span class="min-w-0 flex-1 truncate">{{ current[0]?.label }}<span
+        v-if="currentRest.length"
         class="font-normal"
-      > · {{ currentChild.label }}</span></span>
+      > · {{ currentRest.join(' · ') }}</span></span>
       <UIcon
         name="i-lucide-chevron-down"
         class="size-5 shrink-0 transition-transform"
@@ -102,27 +113,27 @@ watch([() => props.active, () => props.activeChild, folded, isOpen], reveal, { f
             <NuxtLink
               :to="item.to"
               class="flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-semibold"
-              :class="[active === item.value ? 'bg-secondary-500 text-white' : 'text-ink hover:bg-sand', item.children ? 'pe-12' : '']"
-              :aria-current="active === item.value ? 'page' : undefined"
+              :class="[isActive(group, item) ? 'bg-secondary-500 text-white' : 'text-ink hover:bg-sand', item.children ? 'pe-12' : '']"
+              :aria-current="isActive(group, item) ? 'page' : undefined"
               @click="isOpen = false"
             >
               <UIcon
                 :name="item.icon"
                 class="size-5 shrink-0"
-                :class="active === item.value ? 'text-white' : 'text-secondary-500'"
+                :class="isActive(group, item) ? 'text-white' : 'text-secondary-500'"
               />
               {{ item.label }}
               <span
                 v-if="item.count !== undefined"
                 class="ms-auto rounded-full px-2 text-xs font-bold"
-                :class="active === item.value ? 'bg-default/20' : 'bg-sand'"
+                :class="isActive(group, item) ? 'bg-default/20' : 'bg-sand'"
               >{{ item.count }}</span>
             </NuxtLink>
             <button
               v-if="item.children"
               type="button"
               class="absolute inset-y-0 end-0 flex w-11 items-center justify-center rounded-xl"
-              :class="active === item.value ? 'text-white hover:bg-secondary-700' : 'text-secondary-500 hover:bg-sand'"
+              :class="isActive(group, item) ? 'text-white hover:bg-secondary-700' : 'text-secondary-500 hover:bg-sand'"
               :aria-label="`${item.label} sub-menu`"
               :aria-expanded="!folded.includes(item.value)"
               :aria-controls="`${menuId}-${item.value}`"

@@ -112,7 +112,7 @@ async function complete() {
     :ui="{ content: 'max-w-4xl' }"
   >
     <template #body>
-      <div class="grid gap-4 sm:grid-cols-[1fr_300px] sm:gap-6">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_300px] sm:gap-6">
         <div class="flex flex-col gap-4">
           <UiChipGroup
             v-model="method"

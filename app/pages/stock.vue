@@ -46,7 +46,7 @@ watch(tab, (value) => {
 })
 
 const onHandColumns: TableColumn<Product>[] = [
-  { accessorKey: 'name', header: 'Product' },
+  { accessorKey: 'name', header: 'Product', meta: mainColumn },
   { accessorKey: 'qty_on_hand', header: () => h('span', { class: 'block text-right' }, 'On hand') },
   { accessorKey: 'reorder_level', header: () => h('span', { class: 'block text-right' }, 'Reorder at'), meta: hideBelow.md },
   { accessorKey: 'qty_damaged', header: () => h('span', { class: 'block text-right' }, 'Damaged'), meta: hideBelow.md },
@@ -58,7 +58,7 @@ const ledgerColumns: TableColumn<StockMovement>[] = [
   { accessorKey: 'created_at', header: 'When', meta: hideBelow.md },
   { accessorKey: 'reference_number', header: 'Document', meta: hideBelow['2xl'] },
   { accessorKey: 'type_label', header: 'Type', meta: hideBelow.md },
-  { accessorKey: 'product', header: 'Product' },
+  { accessorKey: 'product', header: 'Product', meta: mainColumn },
   { accessorKey: 'qty_change', header: () => h('span', { class: 'block text-right' }, 'Change') },
   { accessorKey: 'balance_after', header: () => h('span', { class: 'block text-right' }, 'Balance') },
   { accessorKey: 'user', header: 'By', meta: hideBelow.xl }
@@ -129,7 +129,7 @@ async function confirmDamaged() {
             :data="stock?.data ?? []"
             :columns="onHandColumns"
             :loading="stockStatus === 'pending'"
-            :ui="{ th: 'px-3', td: 'px-3 py-2.5 text-[15px]' }"
+            :ui="{ th: 'px-2 first:ps-3', td: 'px-2 first:ps-3 py-2.5 text-[15px]' }"
           >
             <template #name-cell="{ row }">
               <div class="flex flex-col">
@@ -175,7 +175,7 @@ async function confirmDamaged() {
               :data="ledger?.data ?? []"
               :columns="ledgerColumns"
               :loading="ledgerStatus === 'pending'"
-              :ui="{ th: 'px-3', td: 'px-3 py-2.5 text-[15px]' }"
+              :ui="{ th: 'px-2 first:ps-3', td: 'px-2 first:ps-3 py-2.5 text-[15px]' }"
             >
               <template #created_at-cell="{ row }">
                 <span class="block whitespace-nowrap">{{ when(row.original.created_at) }}</span>
@@ -192,7 +192,7 @@ async function confirmDamaged() {
                 />
               </template>
               <template #product-cell="{ row }">
-                <span class="block whitespace-normal md:min-w-40">{{ row.original.product?.name }}</span>
+                <span class="block whitespace-normal md:min-w-32">{{ row.original.product?.name }}</span>
                 <span class="block text-sm whitespace-normal md:hidden">{{ row.original.type_label }} · {{ when(row.original.created_at) }}</span>
                 <span
                   v-if="row.original.reference_number"
