@@ -3,7 +3,7 @@ import type { Paginated, Sale, SaleDisplayStatus, SaleReturn } from '~/types/api
 
 definePageMeta({ layout: false, permission: 'view-own-sales' })
 
-type Day = 'today' | 'yesterday' | 'week'
+type Day = 'today' | 'yesterday' | 'week' | 'month'
 
 const api = useApi()
 const auth = useAuthStore()
@@ -13,22 +13,32 @@ const { load: loadSettings } = useStoreSettings()
 const day = ref<Day>('today')
 const search = ref('')
 const debounced = refDebounced(search, 300)
+const page = ref(1)
 const selected = ref<Sale | null>(null)
 const view = ref<'detail' | 'return'>('detail')
 const voidOpen = ref(false)
 
+watch([day, debounced], () => {
+  page.value = 1
+})
+
 const { data: list, status, refresh } = await useAsyncData('sales-list', () => api.get<Paginated<Sale>>('/sales', {
   day: day.value,
   search: debounced.value || undefined,
-  per_page: 100
-}), { watch: [day, debounced] })
+  page: page.value,
+  per_page: 50
+}), { watch: [day, debounced, page] })
+
+const listBox = useTemplateRef<HTMLElement>('listBox')
+watch([day, debounced, page], () => listBox.value?.scrollTo({ top: 0 }))
 
 onMounted(loadSettings)
 
 const days = [
-  { value: 'today' as const, label: 'Today' },
-  { value: 'yesterday' as const, label: 'Yesterday' },
-  { value: 'week' as const, label: 'This week' }
+  { value: 'today' as const, label: 'Today', icon: 'i-lucide-sun' },
+  { value: 'yesterday' as const, label: 'Yesterday', icon: 'i-lucide-history' },
+  { value: 'week' as const, label: 'This week', icon: 'i-lucide-calendar-range' },
+  { value: 'month' as const, label: 'This month', icon: 'i-lucide-calendar-days' }
 ]
 
 const STATUS: Record<SaleDisplayStatus, { label: string, color: 'success' | 'warning' | 'error' | 'info' }> = {
@@ -88,6 +98,7 @@ function onReturned(sale: Sale, saleReturn: SaleReturn, number: string) {
           v-model="day"
           :options="days"
           label="Day"
+          class="*:grow *:basis-[calc(50%-0.25rem)] *:justify-center"
         />
         <UInput
           v-model="search"
@@ -96,7 +107,10 @@ function onReturned(sale: Sale, saleReturn: SaleReturn, number: string) {
           size="xl"
           aria-label="Find sale by number"
         />
-        <div class="min-h-0 flex-1 overflow-y-auto">
+        <div
+          ref="listBox"
+          class="min-h-0 flex-1 overflow-y-auto"
+        >
           <UEmpty
             v-if="status !== 'pending' && !list?.data.length"
             icon="i-lucide-receipt"
@@ -130,6 +144,14 @@ function onReturned(sale: Sale, saleReturn: SaleReturn, number: string) {
             </li>
           </ul>
         </div>
+        <UPagination
+          v-if="(list?.meta.last_page ?? 1) > 1"
+          v-model:page="page"
+          :total="list?.meta.total ?? 0"
+          :items-per-page="list?.meta.per_page ?? 50"
+          :sibling-count="1"
+          class="flex justify-center"
+        />
       </section>
 
       <section class="flex min-h-0 flex-col overflow-y-auto rounded-2xl bg-default p-5 ring ring-line">

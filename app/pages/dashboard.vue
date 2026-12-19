@@ -28,14 +28,18 @@ const kpis = computed(() => {
 
   if (!k) return []
 
+  // Same icons as the reports they open.
   return [
-    { label: 'Net sales', value: peso(k.net_sales), sub: `${k.sales_count} sales · after discounts and returns`, to: '/reports/sales-summary', tone: 'default' as const },
-    { label: 'Gross profit', value: peso(k.gross_profit), sub: `${percent(k.margin_pct)} gross margin · before expenses`, to: '/reports/gross-profit', tone: 'success' as const },
-    { label: 'Inventory value', value: peso(k.inventory_value), sub: `At moving average cost · ${k.product_count} products`, to: '/reports/inventory-valuation', tone: 'default' as const },
-    { label: 'Low or out of stock', value: `${k.low_count + k.out_count} products`, sub: `${k.low_count} below reorder level · ${k.out_count} out of stock`, to: '/stock', tone: k.low_count + k.out_count ? 'warning' as const : 'success' as const }
+    { label: 'Net sales', icon: 'i-lucide-receipt-text', value: peso(k.net_sales), sub: `${k.sales_count} sales · after discounts and returns`, to: '/reports/sales-summary', tone: 'default' as const },
+    { label: 'Gross profit', icon: 'i-lucide-trending-up', value: peso(k.gross_profit), sub: `${percent(k.margin_pct)} gross margin · before expenses`, to: '/reports/gross-profit', tone: 'success' as const },
+    { label: 'Inventory value', icon: 'i-lucide-warehouse', value: peso(k.inventory_value), sub: `At moving average cost · ${k.product_count} products`, to: '/reports/inventory-valuation', tone: 'default' as const },
+    { label: 'Low or out of stock', icon: 'i-lucide-package-minus', value: `${k.low_count + k.out_count} products`, sub: `${k.low_count} below reorder level · ${k.out_count} out of stock`, to: '/stock', tone: k.low_count + k.out_count ? 'warning' as const : 'success' as const }
   ]
 })
-const TONE = { warning: 'warning', error: 'error', info: 'info' } as const
+/** The card shows the first few; the modal lists every item. */
+const ATTENTION_SHOWN = 4
+const attention = computed(() => data.value?.attention ?? [])
+const attentionOpen = ref(false)
 </script>
 
 <template>
@@ -59,7 +63,13 @@ const TONE = { warning: 'warning', error: 'error', info: 'info' } as const
         :to="kpi.to"
         class="flex min-h-32 flex-col gap-1.5 rounded-2xl bg-default p-5 ring ring-line hover:ring-secondary-500"
       >
-        <span class="text-[15px] font-semibold text-muted">{{ kpi.label }}</span>
+        <span class="mb-1 flex items-center gap-2.5">
+          <UiStatIcon
+            :name="kpi.icon"
+            :tone="kpi.tone"
+          />
+          <span class="text-[15px] font-semibold text-muted">{{ kpi.label }}</span>
+        </span>
         <span class="font-display text-3xl font-extrabold">{{ kpi.value }}</span>
         <span
           class="text-sm"
@@ -120,27 +130,25 @@ const TONE = { warning: 'warning', error: 'error', info: 'info' } as const
           Needs your attention
         </h2>
         <UEmpty
-          v-if="status !== 'pending' && !data?.attention.length"
+          v-if="status !== 'pending' && !attention.length"
           icon="i-lucide-circle-check"
           title="All clear"
           description="No overrides, damaged stock or late deliveries."
         />
-        <NuxtLink
-          v-for="(item, index) in data?.attention ?? []"
-          :key="index"
-          :to="item.link"
-          class="flex min-h-11 items-start gap-3 border-b border-muted py-2.5"
-        >
-          <UBadge
-            :label="item.tag"
-            :color="TONE[item.tone]"
-            variant="soft"
-          />
-          <span class="flex flex-col">
-            <span class="text-[15px] font-semibold">{{ item.title }}</span>
-            <span class="text-sm text-muted">{{ item.sub }}</span>
-          </span>
-        </NuxtLink>
+        <DashboardAttentionList
+          v-if="attention.length"
+          :items="attention.slice(0, ATTENTION_SHOWN)"
+        />
+        <UButton
+          v-if="attention.length > ATTENTION_SHOWN"
+          :label="`View all ${attention.length}`"
+          trailing-icon="i-lucide-arrow-right"
+          color="neutral"
+          variant="outline"
+          block
+          class="mt-auto"
+          @click="attentionOpen = true"
+        />
       </section>
     </div>
 
@@ -242,5 +250,15 @@ const TONE = { warning: 'warning', error: 'error', info: 'info' } as const
         </section>
       </div>
     </div>
+
+    <UModal
+      v-model:open="attentionOpen"
+      title="Needs your attention"
+      :description="`${attention.length} items. Open one to settle it.`"
+    >
+      <template #body>
+        <DashboardAttentionList :items="attention" />
+      </template>
+    </UModal>
   </AppPagePanel>
 </template>

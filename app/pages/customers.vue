@@ -24,19 +24,20 @@ const { data, status, refresh } = await useAsyncData('customers', () => api.get<
   filter: filter.value
 }), { watch: [debounced, filter] })
 
-const STATUS: Record<CustomerStatus, { label: string, color: 'success' | 'warning' | 'error' | 'neutral' | 'info' }> = {
-  system: { label: 'System', color: 'info' },
-  on_hold: { label: 'On hold', color: 'error' },
-  overdue: { label: 'Overdue', color: 'warning' },
-  good_standing: { label: 'Good standing', color: 'success' },
-  no_credit: { label: 'No credit', color: 'neutral' }
-}
+const STATUS = {
+  system: { label: 'System', color: 'info', icon: 'i-lucide-settings-2' },
+  on_hold: { label: 'On hold', color: 'error', icon: 'i-lucide-circle-pause' },
+  overdue: { label: 'Overdue', color: 'warning', icon: 'i-lucide-calendar-clock' },
+  good_standing: { label: 'Good standing', color: 'success', icon: 'i-lucide-circle-check' },
+  no_credit: { label: 'No credit', color: 'neutral', icon: 'i-lucide-circle-minus' }
+} as const satisfies Record<CustomerStatus, { label: string, color: 'success' | 'warning' | 'error' | 'neutral' | 'info', icon: string }>
 
+// Overdue and No credit use the icon and color of their status badge in the table.
 const filters = computed(() => [
-  { value: 'all' as const, label: 'All', count: data.value?.meta.counts.all },
-  { value: 'credit' as const, label: 'Charge accounts', count: data.value?.meta.counts.credit },
-  { value: 'overdue' as const, label: 'Overdue', count: data.value?.meta.counts.overdue },
-  { value: 'nocredit' as const, label: 'No credit', count: data.value?.meta.counts.nocredit }
+  { value: 'all' as const, label: 'All', icon: 'i-lucide-users', count: data.value?.meta.counts.all },
+  { value: 'credit' as const, label: 'Charge accounts', icon: 'i-lucide-notebook-pen', count: data.value?.meta.counts.credit },
+  { value: 'overdue' as const, label: 'Overdue', icon: STATUS.overdue.icon, tone: STATUS.overdue.color, count: data.value?.meta.counts.overdue },
+  { value: 'nocredit' as const, label: 'No credit', icon: STATUS.no_credit.icon, tone: STATUS.no_credit.color, count: data.value?.meta.counts.nocredit }
 ])
 
 const columns: TableColumn<Customer>[] = [
@@ -106,17 +107,20 @@ const totals = computed(() => data.value?.meta.totals)
     <div class="grid gap-3 sm:grid-cols-3">
       <UiStatTile
         label="Owed by customers"
+        icon="i-lucide-wallet"
         :value="peso(totals?.owed)"
         :sub="`${totals?.accounts_with_balance ?? 0} accounts with a balance`"
       />
       <UiStatTile
         label="Overdue"
+        icon="i-lucide-calendar-clock"
         :value="peso(totals?.overdue)"
         sub="Past the due date on the invoice"
         :tone="totals?.overdue ? 'warning' : 'success'"
       />
       <UiStatTile
         label="Collected this month"
+        icon="i-lucide-hand-coins"
         :value="peso(totals?.collected_this_month)"
         sub="Payments on charge accounts"
         tone="success"
@@ -150,6 +154,7 @@ const totals = computed(() => data.value?.meta.totals)
           <UBadge
             :label="STATUS[row.original.status].label"
             :color="STATUS[row.original.status].color"
+            :icon="STATUS[row.original.status].icon"
             variant="soft"
           />
         </template>

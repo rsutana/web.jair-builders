@@ -1,10 +1,29 @@
 <script setup lang="ts">
-defineProps<{ label: string, value: string, sub?: string, tone?: 'default' | 'success' | 'warning' | 'error' }>()
+import type { StatTone } from './StatIcon.vue'
+
+withDefaults(defineProps<{
+  label: string
+  value: string
+  sub?: string
+  tone?: StatTone
+  /** Iconify name, shown in a box tinted by `tone`. */
+  icon?: string
+}>(), { tone: 'default' })
 </script>
 
 <template>
   <div class="flex flex-col gap-1 rounded-2xl bg-default p-4 ring ring-line">
-    <span class="text-sm font-semibold text-muted">{{ label }}</span>
+    <div
+      class="flex items-center gap-2.5"
+      :class="icon ? 'mb-1' : ''"
+    >
+      <UiStatIcon
+        v-if="icon"
+        :name="icon"
+        :tone="tone"
+      />
+      <span class="text-sm font-semibold text-muted">{{ label }}</span>
+    </div>
     <span
       class="font-display text-2xl font-extrabold"
       :class="{ 'text-success': tone === 'success', 'text-warning': tone === 'warning', 'text-error': tone === 'error' }"

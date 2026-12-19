@@ -7,9 +7,9 @@ export interface ChipOption<V> {
   sub?: string
   count?: number
   disabled?: boolean
-  /** Tiles only: Iconify name shown in a tinted box. */
+  /** Iconify name: in a tinted box on tiles, before the label on pills. */
   icon?: string
-  /** Tiles only: color of the icon box and the selected state (default secondary). */
+  /** Color of the icon, and on tiles also of the selected state (default secondary). */
   tone?: Tone
 }
 
@@ -23,14 +23,14 @@ const props = withDefaults(defineProps<{
 
 const model = defineModel<T | null>()
 
-/** Static class strings so Tailwind sees them: icon box idle/selected, tile selected. */
-const TONES: Record<Tone, { icon: string, iconOn: string, tileOn: string }> = {
-  primary: { icon: 'bg-primary-100 text-primary-700', iconOn: 'bg-primary-500 text-ink', tileOn: 'border-primary-500 bg-primary-50' },
-  secondary: { icon: 'bg-secondary-100 text-secondary-500', iconOn: 'bg-secondary-500 text-white', tileOn: 'border-secondary-500 bg-secondary-50' },
-  success: { icon: 'bg-success-50 text-success-500', iconOn: 'bg-success-500 text-white', tileOn: 'border-success-500 bg-success-50' },
-  warning: { icon: 'bg-warning-50 text-warning-500', iconOn: 'bg-warning-500 text-white', tileOn: 'border-warning-500 bg-warning-50' },
-  error: { icon: 'bg-error-50 text-error-500', iconOn: 'bg-error-500 text-white', tileOn: 'border-error-500 bg-error-50' },
-  neutral: { icon: 'bg-neutral-100 text-neutral-600', iconOn: 'bg-neutral-700 text-white', tileOn: 'border-neutral-500 bg-neutral-50' }
+/** Static class strings so Tailwind sees them: icon box idle/selected, tile selected, pill icon idle. */
+const TONES: Record<Tone, { icon: string, iconOn: string, tileOn: string, pillIcon: string }> = {
+  primary: { icon: 'bg-primary-100 text-primary-700', iconOn: 'bg-primary-500 text-ink', tileOn: 'border-primary-500 bg-primary-50', pillIcon: 'text-primary-700' },
+  secondary: { icon: 'bg-secondary-100 text-secondary-500', iconOn: 'bg-secondary-500 text-white', tileOn: 'border-secondary-500 bg-secondary-50', pillIcon: 'text-secondary-500' },
+  success: { icon: 'bg-success-50 text-success-500', iconOn: 'bg-success-500 text-white', tileOn: 'border-success-500 bg-success-50', pillIcon: 'text-success' },
+  warning: { icon: 'bg-warning-50 text-warning-500', iconOn: 'bg-warning-500 text-white', tileOn: 'border-warning-500 bg-warning-50', pillIcon: 'text-warning' },
+  error: { icon: 'bg-error-50 text-error-500', iconOn: 'bg-error-500 text-white', tileOn: 'border-error-500 bg-error-50', pillIcon: 'text-error' },
+  neutral: { icon: 'bg-neutral-100 text-neutral-600', iconOn: 'bg-neutral-700 text-white', tileOn: 'border-neutral-500 bg-neutral-50', pillIcon: 'text-muted' }
 }
 
 /** Three or more columns stack the icon above the text; fewer put it beside. */
@@ -58,6 +58,12 @@ function tone(option: ChipOption<T>) {
       :class="model === option.value ? 'border-secondary-500 bg-secondary-500 text-white' : 'border-line bg-default text-ink hover:bg-sand'"
       @click="model = option.value"
     >
+      <UIcon
+        v-if="option.icon"
+        :name="option.icon"
+        class="size-5 shrink-0"
+        :class="model === option.value ? 'text-white' : tone(option).pillIcon"
+      />
       {{ option.label }}
       <span
         v-if="option.count !== undefined"

@@ -25,7 +25,10 @@ const groups = computed(() => {
     byGroup.set(item.group, [...(byGroup.get(item.group) ?? []), item])
   }
 
-  return [...byGroup.entries()]
+  return [...byGroup.entries()].map(([label, items]) => ({
+    label,
+    items: items.map(item => ({ value: item.key, label: item.title, icon: item.icon, to: `/reports/${item.key}` }))
+  }))
 })
 
 const periods = [
@@ -96,33 +99,11 @@ function printIt() {
     </template>
 
     <div class="grid gap-5 lg:grid-cols-[240px_1fr]">
-      <nav
-        aria-label="Report library"
-        class="flex flex-col gap-4 print:hidden"
-      >
-        <div
-          v-for="[group, items] in groups"
-          :key="group"
-          class="flex flex-col gap-1"
-        >
-          <span class="px-3 text-xs font-bold tracking-wide text-muted uppercase">{{ group }}</span>
-          <NuxtLink
-            v-for="item in items"
-            :key="item.key"
-            :to="`/reports/${item.key}`"
-            class="flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-semibold"
-            :class="route.params.report === item.key ? 'bg-secondary-500 text-white' : 'text-ink hover:bg-sand'"
-            :aria-current="route.params.report === item.key ? 'page' : undefined"
-          >
-            <UIcon
-              :name="item.icon"
-              class="size-5 shrink-0"
-              :class="route.params.report === item.key ? 'text-white' : 'text-secondary-500'"
-            />
-            {{ item.title }}
-          </NuxtLink>
-        </div>
-      </nav>
+      <UiSideNav
+        label="Report library"
+        :groups="groups"
+        :active="String(route.params.report)"
+      />
 
       <div class="flex min-w-0 flex-col gap-4">
         <UAlert

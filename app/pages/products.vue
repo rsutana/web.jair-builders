@@ -30,11 +30,12 @@ const { data, status, refresh } = await useAsyncData('products', () => api.get<P
 onMounted(loadCatalog)
 
 const counts = computed(() => data.value?.meta.counts)
+// Low and out use the icon and color of their UiStockBadge in the table.
 const filters = computed(() => [
-  { value: 'all' as const, label: 'All', count: counts.value?.all },
-  { value: 'low' as const, label: 'Low', count: counts.value?.low },
-  { value: 'out' as const, label: 'Out of stock', count: counts.value?.out },
-  { value: 'nocost' as const, label: 'No cost yet', count: counts.value?.nocost }
+  { value: 'all' as const, label: 'All', icon: 'i-lucide-package', count: counts.value?.all },
+  { value: 'low' as const, label: 'Low stock', icon: 'i-lucide-triangle-alert', tone: 'warning' as const, count: counts.value?.low },
+  { value: 'out' as const, label: 'Out of stock', icon: 'i-lucide-circle-x', tone: 'error' as const, count: counts.value?.out },
+  { value: 'nocost' as const, label: 'No cost yet', icon: 'i-lucide-circle-dollar-sign', count: counts.value?.nocost }
 ])
 
 const columns: TableColumn<Product>[] = [
@@ -101,7 +102,7 @@ function availableClass(product: Product): string {
           v-model="search"
           icon="i-lucide-search"
           placeholder="Search name, SKU or scan barcode"
-          class="w-full max-w-sm"
+          class="w-full max-w-xs"
           aria-label="Search products"
         />
         <UiChipGroup
