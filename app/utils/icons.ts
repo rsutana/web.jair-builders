@@ -1,7 +1,7 @@
 /** Icons offered in the admin pickers (lists and product categories), as `USelectMenu` items. */
 export const ICON_ITEMS = [
-  'tag', 'package', 'package-x', 'package-plus', 'package-search', 'package-check', 'calendar-x', 'shield-alert', 'shield-check',
-  'clipboard-check', 'clipboard-list', 'flag', 'wrench', 'hammer', 'truck', 'recycle', 'gift', 'ban', 'banknote', 'credit-card',
+  'tag', 'package', 'package-x', 'package-plus', 'package-search', 'package-check', 'package-open', 'calendar-x', 'clock', 'shield-alert', 'shield-check',
+  'clipboard-check', 'clipboard-list', 'clipboard-x', 'scale', 'percent', 'handshake', 'star', 'flag', 'wrench', 'hammer', 'truck', 'recycle', 'gift', 'ban', 'banknote', 'credit-card',
   'smartphone', 'landmark', 'wallet', 'notebook-pen', 'building-2', 'user', 'users', 'hard-hat', 'circle-help'
 ].map(toIconItem)
 

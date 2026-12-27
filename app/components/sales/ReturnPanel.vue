@@ -177,7 +177,6 @@ async function post(granted: OwnerAuthorization[]) {
       v-model:open="pinOpen"
       title="Owner authorization: refund"
       :requirements="preview?.required_authorizations ?? []"
-      :reasons="[]"
       :preset-reason="reason"
       @authorized="post"
     />

@@ -9,9 +9,8 @@ import type { KeypadKey } from '~/utils/keypad'
  */
 const props = withDefaults(defineProps<{
   requirements: RequiredAuthorization[]
-  reasons: string[]
   title?: string
-  /** Use this reason and skip the reason chips (e.g. the void reason already chosen). */
+  /** Use this reason and skip the choice (e.g. the void reason already chosen). */
   presetReason?: string | null
 }>(), { title: 'Owner authorization', presetReason: null })
 
@@ -21,16 +20,20 @@ const emit = defineEmits<{ authorized: [authorizations: OwnerAuthorization[]], c
 const api = useApi()
 const reason = ref<string | null>(null)
 const pin = ref('')
+const { tiles } = useLookups()
+/** The approval logs the wording, not the code, so later edits of the list leave it alone. */
+const reasonOptions = computed(() => tiles('override-reasons').map(tile => ({ ...tile, value: tile.label })))
+/** Nothing to pick: chosen before this opened, or the Owner's list is empty (the API's own wording then). */
+const fixedReason = computed(() => props.presetReason ?? (reasonOptions.value.length ? null : 'Owner override'))
 const { busy, run } = useAction()
 
 watch(open, (value) => {
   if (value) {
-    reason.value = props.presetReason
+    reason.value = fixedReason.value
     pin.value = ''
   }
 })
 
-const reasonOptions = computed(() => props.reasons.map(label => ({ value: label, label })))
 /** Phones: reasons side by side, so the PIN pad fits on the screen with them. */
 const isPhone = useMediaQuery('(max-width: 639px)')
 const pad = useTemplateRef<HTMLElement>('pad')
@@ -110,7 +113,7 @@ function cancel() {
             </li>
           </ul>
           <div
-            v-if="!presetReason"
+            v-if="!fixedReason"
             class="flex flex-col gap-2"
           >
             <span class="text-[15px] font-semibold">Reason</span>
@@ -127,11 +130,12 @@ function cancel() {
             v-else
             class="text-[15px] text-muted"
           >
-            Reason: <strong class="text-ink">{{ presetReason }}</strong>
+            Reason: <strong class="text-ink">{{ fixedReason }}</strong>
           </p>
         </div>
 
-        <div class="flex flex-col gap-3">
+        <!-- Stays in view while a long list of reasons scrolls. -->
+        <div class="flex flex-col gap-3 sm:sticky sm:top-6 sm:self-start">
           <div
             class="flex justify-center gap-3"
             role="img"

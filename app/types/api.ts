@@ -577,6 +577,7 @@ export interface Lookups {
   'payment-methods': LookupList<PaymentMethodRow>
   'refund-methods': LookupList<RefundMethodRow>
   'adjustment-reasons': LookupList
+  'override-reasons': LookupList
   'adjustment-modes': LookupList
   'authorization-actions': LookupList<AuthorizationActionRow>
   'customer-types': LookupList

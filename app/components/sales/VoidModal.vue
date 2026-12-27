@@ -96,7 +96,6 @@ async function post(granted: OwnerAuthorization[]) {
     v-model:open="pinOpen"
     title="Owner authorization: void"
     :requirements="requirement"
-    :reasons="[]"
     :preset-reason="reason"
     @authorized="post"
   />

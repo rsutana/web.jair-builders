@@ -152,8 +152,6 @@ function lineTag(productId: number): { text: string, warn: boolean } | null {
 
   return parts.length ? { text: parts.join(' · '), warn: line.is_over_stock } : null
 }
-
-const overrideReasons = ['Bulk or regular buyer', 'Price match', 'Damaged packaging', 'Stock count is wrong']
 </script>
 
 <template>
@@ -404,7 +402,6 @@ const overrideReasons = ['Bulk or regular buyer', 'Price match', 'Damaged packag
       v-model:open="pinOpen"
       title="Owner authorization"
       :requirements="pos.pending?.requirements ?? []"
-      :reasons="overrideReasons"
       @authorized="pos.approvePending"
       @cancel="pos.cancelPending"
     />

@@ -28,7 +28,7 @@ const BEHAVIORS: Record<string, { value: string, label: string }[]> = {
 const SYSTEM_BEHAVIORS: Record<string, string> = { account: 'Charge to customer', credit: 'Credit to account' }
 
 /** Lists shown as choice tiles: their rows also get an icon, a color and a one-line description. */
-const TILE_LISTS: LookupName[] = ['adjustment-reasons', 'adjustment-modes', 'customer-types', 'payment-methods', 'refund-methods', 'negative-stock-policies']
+const TILE_LISTS: LookupName[] = ['adjustment-reasons', 'override-reasons', 'adjustment-modes', 'customer-types', 'payment-methods', 'refund-methods', 'negative-stock-policies']
 const hasLook = computed(() => TILE_LISTS.includes(props.name))
 const TONE_ITEMS: { value: Tone, label: string }[] = [
   { value: 'secondary', label: 'Steel' }, { value: 'success', label: 'Green' }, { value: 'warning', label: 'Caution' },
@@ -89,6 +89,10 @@ const preview = computed(() => [{ value: 'preview', label: form.name.trim() || '
 function behaviorLabel(value: unknown): string {
   return BEHAVIORS[props.name]?.find(item => item.value === value)?.label ?? SYSTEM_BEHAVIORS[String(value)] ?? String(value ?? '')
 }
+
+const deleteNote = computed(() => props.name === 'override-reasons'
+  ? 'It can’t be picked anymore. Past approvals keep the reason they were logged with.'
+  : 'Only entries that were never used can be deleted. Otherwise, edit it and turn it off.')
 
 /** The extra columns worth showing on a row: flags that are on, and values that are set. */
 function facts(row: LookupRow): string[] {
@@ -352,7 +356,7 @@ function facts(row: LookupRow): string[] {
     <UModal
       v-model:open="removeOpen"
       :title="`Delete ${removing?.name}?`"
-      description="Only entries that were never used can be deleted. Otherwise, edit it and turn it off."
+      :description="deleteNote"
     >
       <template #footer>
         <div class="flex w-full justify-end gap-2">

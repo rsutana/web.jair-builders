@@ -30,6 +30,7 @@ const editableLists: { name: LookupName, title: string }[] = [
   { name: 'payment-methods', title: 'Payment methods' },
   { name: 'refund-methods', title: 'Refund methods' },
   { name: 'adjustment-reasons', title: 'Stock adjustment reasons' },
+  { name: 'override-reasons', title: 'Owner authorization reasons' },
   { name: 'customer-types', title: 'Customer types' },
   { name: 'document-types', title: 'Document numbering' },
   { name: 'purchase-order-statuses', title: 'Purchase order statuses' },
