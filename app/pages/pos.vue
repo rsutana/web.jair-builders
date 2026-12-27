@@ -156,22 +156,17 @@ function lineTag(productId: number): { text: string, warn: boolean } | null {
 
 <template>
   <NuxtLayout name="counter">
-    <template #actions>
-      <UButton
-        icon="i-lucide-pause"
-        color="secondary"
-        class="min-h-10 bg-secondary-700 hover:bg-secondary-400"
-        @click="heldOpen = true"
-      >
-        <span class="whitespace-nowrap"><span class="max-md:sr-only">Held · </span>{{ held.length }}</span>
-      </UButton>
-    </template>
-
     <div class="grid h-full grid-cols-1 gap-3 p-3 md:grid-cols-[minmax(0,1fr)_360px] lg:grid-cols-[minmax(0,1fr)_440px]">
       <section
         class="flex min-h-0 flex-col gap-3"
         :class="isCartShown ? 'max-md:hidden' : ''"
       >
+        <PosHeldButton
+          v-if="held.length"
+          :count="held.length"
+          class="rounded-2xl bg-default ring ring-line md:hidden"
+          @click="heldOpen = true"
+        />
         <UInput
           v-model="search"
           icon="i-lucide-scan-barcode"
@@ -251,6 +246,11 @@ function lineTag(productId: number): { text: string, warn: boolean } | null {
           variant="ghost"
           class="min-h-12 justify-start px-4 md:hidden"
           @click="isCartShown = false"
+        />
+        <PosHeldButton
+          :count="held.length"
+          class="rounded-t-2xl border-b border-line max-md:hidden"
+          @click="heldOpen = true"
         />
         <button
           type="button"
