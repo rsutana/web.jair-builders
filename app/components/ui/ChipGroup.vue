@@ -16,10 +16,13 @@ export interface ChipOption<V> {
 const props = withDefaults(defineProps<{
   options: ChipOption<T>[]
   label?: string
-  /** Pills for filters; tiles for choices (reasons, methods, types): icon box, name, one-line description. */
-  look?: 'pill' | 'tile'
+  /**
+   * Pills for filters; tiles for choices (reasons, methods, types): icon box, name, one-line description;
+   * cards for a filter people find by picture (POS categories): round icon, name and `sub` centred, equal widths.
+   */
+  look?: 'pill' | 'tile' | 'card'
   columns?: number
-  /** Pills, below lg: stay on one row that scrolls sideways instead of wrapping. For filters, not form choices. */
+  /** Pills and cards, below lg: stay on one row that scrolls sideways instead of wrapping. For filters, not form choices. */
   scroll?: boolean
   /** Tiles, on phones: keep the columns and drop the descriptions (default: one tile per row). */
   compact?: boolean
@@ -41,6 +44,8 @@ const TONES: Record<Tone, { icon: string, iconOn: string, tileOn: string, pillIc
 const stacked = computed(() => props.columns >= 3)
 
 const row = useTemplateRef<HTMLElement>('row')
+
+const SCROLL_ROW = 'relative max-lg:-m-1 max-lg:max-w-[calc(100%+0.5rem)] max-lg:overflow-x-auto max-lg:p-1 max-lg:[scrollbar-width:none] max-lg:*:shrink-0'
 
 /** Brings the chosen pill into view when the row scrolls. */
 function revealChosen() {
@@ -65,7 +70,7 @@ function tone(option: ChipOption<T>) {
     role="group"
     :aria-label="label"
     class="flex gap-2"
-    :class="scroll ? 'relative lg:flex-wrap max-lg:-m-1 max-lg:max-w-[calc(100%+0.5rem)] max-lg:overflow-x-auto max-lg:p-1 max-lg:[scrollbar-width:none] max-lg:*:shrink-0' : 'flex-wrap'"
+    :class="scroll ? [SCROLL_ROW, 'lg:flex-wrap'] : 'flex-wrap'"
   >
     <button
       v-for="option in options"
@@ -89,6 +94,46 @@ function tone(option: ChipOption<T>) {
         class="rounded-full px-2 text-xs font-bold"
         :class="model === option.value ? 'bg-default/20' : 'bg-sand'"
       >{{ option.count }}</span>
+    </button>
+  </div>
+
+  <div
+    v-else-if="look === 'card'"
+    ref="row"
+    role="group"
+    :aria-label="label"
+    class="gap-2"
+    :class="scroll ? [SCROLL_ROW, 'flex lg:grid lg:grid-cols-[repeat(auto-fit,minmax(76px,1fr))]'] : 'grid grid-cols-[repeat(auto-fit,minmax(76px,1fr))]'"
+  >
+    <button
+      v-for="option in options"
+      :key="String(option.value)"
+      type="button"
+      :aria-pressed="model === option.value"
+      :disabled="option.disabled"
+      class="flex flex-col items-center gap-1 rounded-xl border px-1 py-2 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary-500 disabled:cursor-not-allowed disabled:opacity-50"
+      :class="[
+        scroll ? 'max-lg:w-24' : '',
+        model === option.value ? 'border-secondary-500 bg-secondary-500 text-white' : 'border-accented bg-default text-ink hover:bg-sand active:bg-secondary-100'
+      ]"
+      @click="model = option.value"
+    >
+      <span
+        v-if="option.icon"
+        class="flex size-8 shrink-0 items-center justify-center rounded-full transition-colors"
+        :class="model === option.value ? 'bg-default/20 text-white' : tone(option).icon"
+      >
+        <UIcon
+          :name="option.icon"
+          class="size-5"
+        />
+      </span>
+      <span class="flex w-full flex-1 items-center justify-center text-[13px] leading-tight font-semibold"><span class="line-clamp-2 min-w-0 wrap-break-word">{{ option.label }}</span></span>
+      <span
+        v-if="option.sub"
+        class="text-xs"
+        :class="model === option.value ? 'text-secondary-200' : 'text-muted'"
+      >{{ option.sub }}</span>
     </button>
   </div>
 
