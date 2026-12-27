@@ -69,7 +69,7 @@ Logic used by 2+ pages/components lives here; pages and components keep only wir
 | `useProductSearch(perPage = 8)` | product type-ahead → `{ term, results, clear }` (PO form, receiving) |
 | `usePrintWindow()` | `receipt(id, { reprint })`, `invoice(id)`, `statement(id)`, `label(id)` pop-ups |
 | `usePrintableSale()` | print pages: load sale + business details, then `window.print()` |
-| `useTabSections(groups)` | page sections for `UiSideNav`, open one kept in `?tab=` → `{ sections, tab }`; unknown tab opens the first, another tab starts at the top of the page |
+| `useTabSections(path, groups)` | page sections for `UiSideNav`, open one kept in the path (`/stock/ledger`) → `{ sections, tab }`; a missing or unknown section opens the first |
 | `useProductFilters()` | product list filters kept in the URL (Products, Stock on hand; both show them with `<ProductsFilterBar v-model:search :by :counts>` above the table) → `{ filter, category, brand, supplier, levels(counts), link(change) }`; unknown values mean all, `link()` keeps the rest of the query. Load `useCatalog()` before fetching the list |
 | `useLookups()` | option lists (`options`, `label`, `find`, `rows`) |
 | `useCatalog()` | categories, brands + suppliers, cached per session; `categoryItems` (with icons) for every category picker; `reloadCategories()` / `reloadBrands()` after one changes |
@@ -80,7 +80,8 @@ List searches use VueUse `refDebounced(search, 250)` directly (no wrapper).
 
 ## Screens
 
-`/login`, `/forgot-password`, `/reset-password`, `/account/password` (auth layout) · `/pos`, `/sales` (counter layout) · `/dashboard`, `/products?filter=low|out|nocost&category=<id>&brand=<id>`, `/stock?tab=onhand|damaged|ledger` (Stock on hand also takes `&filter=&category=&brand=&supplier=&sort=&direction=desc`), `/purchasing`, `/purchasing/receive/:id|direct`, `/customers`, `/reports/:report`, `/admin?tab=users|roles|rules|business|categories|brands|lists|backups` (`&list=units` etc. picks the list) (back office) · `/print/receipt/:id`, `/print/invoice/:id`, `/print/statement/:id`, `/print/label/:id`.
+`/login`, `/forgot-password`, `/reset-password`, `/account/password` (auth layout) · `/pos`, `/sales` (counter layout) · `/dashboard`, `/products?filter=low|out|nocost&category=<id>&brand=<id>`, `/stock/onhand|damaged|ledger` (Stock on hand also takes `?filter=&category=&brand=&supplier=&sort=&direction=desc`), `/purchasing`, `/purchasing/receive/:id|direct`, `/customers`, `/reports/:report`, `/admin/users|roles|rules|business|categories|brands|lists|backups` (`/admin/lists/units` etc. picks the list) (back office) · `/print/receipt/:id`, `/print/invoice/:id`, `/print/statement/:id`, `/print/label/:id`.
+Sections of a page (`UiSideNav`) are path segments, never `?tab=`: the page file is `[[section]].vue` with a fixed `key` in `definePageMeta`, so moving between sections keeps the page and what was typed. Filters and sorting combine, so they stay in the query. A sidebar item is also highlighted on the paths below it (`useNavigation()`).
 Reports render generically from the API's `columns[].type` via `utils/report-format.ts` `formatCell()`; KPI icons come from the API (`kpis[].icon`). Sidebar badges come from `GET /nav-counts` (`useNavBadges()`).
 
 ## Conventions

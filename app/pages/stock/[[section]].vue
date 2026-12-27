@@ -2,7 +2,8 @@
 import type { TableColumn } from '@nuxt/ui'
 import type { ActionResult, Paginated, Product, ProductListMeta, StockMovement } from '~/types/api'
 
-definePageMeta({ permission: 'manage-stock' })
+// One page for all sections: the search survives going from one to another.
+definePageMeta({ key: 'stock', permission: 'manage-stock' })
 
 const api = useApi()
 const auth = useAuthStore()
@@ -76,7 +77,7 @@ watch(stock, (list) => {
 
 const { data: damaged, refresh: refreshDamaged } = await useAsyncData('stock-damaged', () => api.get<Paginated<Product>>('/products', { filter: 'damaged', per_page: 200 }))
 
-const { sections, tab } = useTabSections(() => [
+const { sections, tab } = useTabSections('/stock', () => [
   { label: 'Stock levels', items: [
     { value: 'onhand', label: 'Stock on hand', icon: 'i-lucide-package' },
     { value: 'damaged', label: 'Damaged', icon: 'i-lucide-package-x', count: damaged.value?.meta.total ?? 0 }

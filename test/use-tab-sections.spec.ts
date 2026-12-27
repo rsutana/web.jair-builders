@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 
 const groups = [
   { label: 'Levels', items: [{ value: 'onhand', label: 'On hand', icon: 'i-lucide-package' }] },
@@ -6,36 +6,30 @@ const groups = [
 ]
 
 describe('useTabSections', () => {
-  it('opens the first section when the URL names none or an unknown one', async () => {
-    const { tab } = useTabSections(groups)
-
-    expect(tab.value).toBe('onhand')
-    await navigateTo('/login?tab=nope')
-    expect(tab.value).toBe('onhand')
+  beforeAll(() => {
+    useRouter().addRoute({ path: '/sections/:section?', component: { render: () => null }, meta: { public: true } })
   })
 
-  it('follows the tab in the URL', async () => {
-    const { tab } = useTabSections(groups)
+  it.each(['/sections', '/sections/nope'])('opens the first section on %s', async (path) => {
+    await navigateTo(path)
 
-    await navigateTo('/login?tab=ledger')
+    expect(useRoute().path).toBe(path)
+    expect(useTabSections('/sections', groups).tab.value).toBe('onhand')
+  })
+
+  it('follows the section in the URL', async () => {
+    await navigateTo('/sections')
+    const { tab } = useTabSections('/sections', groups)
+
+    await navigateTo('/sections/ledger')
     expect(tab.value).toBe('ledger')
+    await navigateTo('/sections/onhand')
+    expect(tab.value).toBe('onhand')
   })
 
-  it('starts another section at the top of the page', async () => {
-    await navigateTo('/login?tab=onhand')
-    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-    useTabSections(groups)
+  it('links every section to its own path', () => {
+    const { sections } = useTabSections('/sections', groups)
 
-    await navigateTo('/login?tab=ledger')
-    await nextTick()
-    expect(scrollTo).toHaveBeenCalledWith({ top: 0 })
-    scrollTo.mockRestore()
-  })
-
-  it('links every section to its tab on the same page', async () => {
-    await navigateTo('/login')
-    const { sections } = useTabSections(groups)
-
-    expect(sections.value[1]?.items[0]?.to).toEqual({ path: '/login', query: { tab: 'ledger' } })
+    expect(sections.value.flatMap(group => group.items.map(item => item.to))).toEqual(['/sections/onhand', '/sections/ledger'])
   })
 })

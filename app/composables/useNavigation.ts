@@ -26,6 +26,10 @@ export const useNavBadges = () => useState<{ stock: number, purchasing: number }
 export function useNavigation() {
   const auth = useAuthStore()
   const badges = useNavBadges()
+  const route = useRoute()
+
+  /** Also on the pages below it (`/admin/roles`); the router's own check misses those. */
+  const isOpen = ({ to }: NavEntry) => route.path === to || route.path.startsWith(`${to}/`)
 
   const items = computed<NavigationMenuItem[]>(() => entries
     .filter(entry => auth.can(entry.permission))
@@ -33,10 +37,11 @@ export function useNavigation() {
       label: entry.label,
       icon: entry.icon,
       to: entry.to,
+      active: isOpen(entry),
       badge: entry.badgeKey && badges.value[entry.badgeKey] ? String(badges.value[entry.badgeKey]) : undefined
     })))
 
-  const current = computed(() => entries.find(entry => useRoute().path.startsWith(entry.to))?.label ?? '')
+  const current = computed(() => entries.find(isOpen)?.label ?? '')
 
   return { items, current }
 }

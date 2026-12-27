@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { LookupName, Role, StoreSettings, User } from '~/types/api'
 
-definePageMeta({ permission: 'manage-settings' })
+// One page for all sections: unsaved settings survive going from one to another.
+definePageMeta({ key: 'admin', permission: 'manage-settings' })
 
 type Draft = Omit<StoreSettings, never>
 
@@ -42,7 +43,7 @@ const editableLists: { name: LookupName, title: string }[] = [
   { name: 'authorization-actions', title: 'Owner PIN actions' }
 ]
 
-const { sections, tab } = useTabSections([
+const { sections, tab } = useTabSections('/admin', [
   { label: 'People', items: [
     { value: 'users', label: 'Users', icon: 'i-lucide-users' },
     { value: 'roles', label: 'Roles', icon: 'i-lucide-shield-check' }
@@ -56,17 +57,15 @@ const { sections, tab } = useTabSections([
       value: 'lists',
       label: 'Lists',
       icon: 'i-lucide-list-checks',
-      children: editableLists.map(({ name, title }) => ({ value: name, label: title, to: { path: '/admin', query: { tab: 'lists', list: name } } }))
+      children: editableLists.map(({ name, title }) => ({ value: name, label: title, to: `/admin/lists/${name}` }))
     }
   ] },
   { label: 'Data', items: [
     { value: 'backups', label: 'Backups', icon: 'i-lucide-archive' }
   ] }
 ])
-/** The list shown in Lists, kept in the URL (`?tab=lists&list=units`); unknown opens the first. */
-const currentList = computed(() => editableLists.find(list => list.name === route.query.list) ?? editableLists[0]!)
-// The menu can be longer than the window: a list picked at its end still starts at the top.
-watch(currentList, () => window.scrollTo({ top: 0 }), { flush: 'post' })
+/** The list shown in Lists, kept in the URL (`/admin/lists/units`); unknown opens the first. */
+const currentList = computed(() => editableLists.find(list => list.name === route.params.list) ?? editableLists[0]!)
 
 async function reloadLookups() {
   await lookupsApi.load(true)

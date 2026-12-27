@@ -16,7 +16,6 @@ const LEVELS: Omit<StockLevel, 'count'>[] = [
  */
 export function useProductFilters() {
   const route = useRoute()
-  const { path } = route
   const { categories, brands, suppliers } = useCatalog()
 
   const filter = computed(() => LEVELS.find(({ value }) => value === route.query.filter)?.value ?? 'all')
@@ -33,7 +32,7 @@ export function useProductFilters() {
   function link(change: Record<string, string | number | null | undefined>) {
     const changed = Object.fromEntries(Object.entries(change).map(([key, value]) => [key, value === 'all' ? undefined : value ?? undefined]))
 
-    return { path, query: { ...route.query, ...changed } }
+    return { path: route.path, query: { ...route.query, ...changed } }
   }
 
   return { filter, category, brand, supplier, levels, link }

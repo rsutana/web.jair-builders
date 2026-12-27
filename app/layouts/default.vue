@@ -16,7 +16,7 @@ watch(() => route.path, loadBadges)
 
 const navUi = {
   // Short windows (a 768px screen with browser bars): tighter rows, so the menu needs no scrollbar.
-  link: 'min-h-12 gap-3 px-3 [@media(max-height:719px)]:min-h-10 text-[15px] font-semibold text-white hover:text-white data-active:text-white before:inset-0 hover:before:bg-secondary-700 data-active:before:bg-secondary-400 data-active:hover:before:bg-secondary-400',
+  link: 'min-h-12 gap-3 px-3 [@media(max-height:719px)]:min-h-10 text-[15px] font-semibold text-white hover:text-white data-active:text-white before:inset-0 hover:before:bg-secondary-700 data-active:before:bg-secondary-400 data-active:hover:before:bg-secondary-400 in-data-[collapsed=true]:justify-center in-data-[collapsed=true]:px-0',
   linkLeadingIcon: 'text-white group-hover:text-white group-data-active:text-white',
   linkTrailingBadge: 'bg-primary text-ink font-bold'
 }
@@ -31,11 +31,12 @@ const navUi = {
       collapsible
       :toggle="{ class: 'text-white hover:bg-secondary-700 active:bg-secondary-700' }"
       :ui="{
+        // Folded: the 64px rail less 2 × 10px leaves 44px, the logo's width, so everything shares one centre line.
         root: 'sticky top-0 h-svh bg-secondary-500 border-none text-white data-[collapsed=false]:min-w-56',
         content: 'bg-secondary-500 text-white',
-        header: 'h-auto py-4',
-        body: '[scrollbar-color:var(--color-steel-400)_transparent] [scrollbar-width:thin]',
-        footer: 'border-t border-secondary-700 py-3'
+        header: 'h-auto py-4 in-data-[collapsed=true]:px-2.5',
+        body: 'in-data-[collapsed=true]:px-2.5 [scrollbar-color:var(--color-steel-400)_transparent] [scrollbar-width:thin]',
+        footer: 'border-t border-secondary-700 py-3 in-data-[collapsed=true]:px-2.5'
       }"
     >
       <template #header="{ collapsed }">
