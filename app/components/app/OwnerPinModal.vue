@@ -41,24 +41,22 @@ const ready = computed(() => reason.value !== null && !busy.value)
 const prompt = computed(() => reason.value ? 'Owner enters PIN' : 'Pick a reason first')
 const keys: KeypadKey[] = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫']
 
-async function press(key: KeypadKey) {
-  if (!ready.value) {
-    return
-  }
-  pin.value = pressKey(pin.value, key, { maxLength: 4, allowDecimal: false })
-
-  if (pin.value.length === 4) {
-    await submit()
-  }
+/** The pad is for touch screens; on a keyboard the boxes take the digits themselves. */
+function press(key: KeypadKey) {
+  if (ready.value) pin.value = pressKey(pin.value, key, { maxLength: 4, allowDecimal: false })
 }
 
-async function submit() {
+watch(pin, (typed) => {
+  if (typed.length === 4 && ready.value) submit(typed)
+})
+
+async function submit(typed: string) {
   const granted = await run(async () => {
     const list: OwnerAuthorization[] = []
 
     for (const need of props.requirements) {
       list.push(await api.post<OwnerAuthorization>('/authorizations', {
-        pin: pin.value,
+        pin: typed,
         action: need.action,
         reason: reason.value,
         context: need.context,
@@ -136,18 +134,14 @@ function cancel() {
 
         <!-- Stays in view while a long list of reasons scrolls. -->
         <div class="flex flex-col gap-3 sm:sticky sm:top-6 sm:self-start">
-          <div
-            class="flex justify-center gap-3"
-            role="img"
-            :aria-label="`${pin.length} of 4 digits entered`"
-          >
-            <span
-              v-for="i in 4"
-              :key="i"
-              class="size-5 rounded-full border-2 border-secondary-500"
-              :class="i <= pin.length ? 'bg-secondary-500' : 'bg-default'"
-            />
-          </div>
+          <UiPinInput
+            v-model="pin"
+            :length="4"
+            :disabled="reason === null"
+            :label="`Owner PIN, ${pin.length} of 4 digits entered`"
+            class="self-center"
+            size="sm"
+          />
           <p
             class="min-h-5 text-center text-sm text-muted sm:min-h-10"
             role="status"

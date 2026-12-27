@@ -80,14 +80,11 @@ async function submit() {
       size="xl"
       :error="error?.field('pin')"
     >
-      <UInput
+      <UiPinInput
         v-model="form.pin"
-        inputmode="numeric"
-        maxlength="4"
-        type="password"
-        autocomplete="off"
-        size="xl"
-        class="w-full"
+        :length="4"
+        label="Owner PIN"
+        can-show
       />
     </UiField>
     <UButton

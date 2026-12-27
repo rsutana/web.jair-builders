@@ -20,13 +20,17 @@ async function load() {
 }
 onMounted(load)
 
+/** Roles that sign in with a PIN may only use the employee screens, and those screens are only for them. */
+const EMPLOYEE_GROUP = 'Employee'
+const isAppLogin = computed(() => roles.value.find(role => role.code === editing.value)?.is_app_login ?? false)
+
 const groups = computed(() => {
   const byGroup = new Map<string, PermissionRow[]>()
   for (const permission of rows('permissions')) {
     byGroup.set(permission.group, [...(byGroup.get(permission.group) ?? []), permission])
   }
 
-  return [...byGroup.entries()]
+  return [...byGroup.entries()].filter(([group]) => (group === EMPLOYEE_GROUP) === isAppLogin.value)
 })
 
 function edit(role: Role | null) {

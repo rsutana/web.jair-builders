@@ -46,7 +46,7 @@ export function useApi() {
     onResponseError({ request, response }) {
       const url = typeof request === 'string' ? request : request.url
 
-      if (response.status === 401 && !url.endsWith('/me') && !url.endsWith('/login')) {
+      if (response.status === 401 && !url.endsWith('/me') && !url.endsWith('/login') && !url.endsWith('/login/pin')) {
         useAuthStore().clear()
         navigateTo({ path: '/login', query: { redirect: useRoute().fullPath } })
       }

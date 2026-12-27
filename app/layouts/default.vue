@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Back office. Normal flow instead of Nuxt UI's fixed shell: the browser window is the only page scrollbar. */
+/** Back office, and the employees' two pages. Normal flow instead of Nuxt UI's fixed shell: the browser window is the only page scrollbar. */
 const { items } = useNavigation()
 const badges = useNavBadges()
 const auth = useAuthStore()
@@ -54,6 +54,7 @@ const navUi = {
 
       <template #default="{ collapsed }">
         <UButton
+          v-if="auth.can('use-pos')"
           to="/pos"
           color="primary"
           size="xl"

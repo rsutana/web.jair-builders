@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { LookupName, Role, StoreSettings, User } from '~/types/api'
+import type { UserSecret } from '~/components/admin/UserForm.vue'
 
 // One page for all sections: unsaved settings survive going from one to another.
 definePageMeta({ key: 'admin', permission: 'manage-settings' })
@@ -40,7 +41,9 @@ const editableLists: { name: LookupName, title: string }[] = [
   { name: 'stock-buckets', title: 'Stock buckets' },
   { name: 'adjustment-modes', title: 'Adjustment modes' },
   { name: 'negative-stock-policies', title: 'Negative stock policies' },
-  { name: 'authorization-actions', title: 'Owner PIN actions' }
+  { name: 'authorization-actions', title: 'Owner PIN actions' },
+  { name: 'time-punch-types', title: 'Time clock buttons' },
+  { name: 'time-entry-types', title: 'Time entry types' }
 ]
 
 const { sections, tab } = useTabSections('/admin', [
@@ -122,30 +125,29 @@ const inclOptions = [
 ]
 
 // Users
-const adding = ref(false)
-const blankUser = { name: '', username: '', email: '', role: 'clerk', pin: '' }
-const newUser = reactive({ ...blankUser })
-const roleOptions = computed(() => (roles.value ?? []).filter(role => role.is_active).map(role => ({ ...toTile(role), icon: role.icon ?? 'i-lucide-user-cog' })))
-const { busy: addingUser, error: userError, run: runAddUser } = useAction()
-const secret = ref<{ name: string, password: string } | null>(null)
+const userFormOpen = ref(false)
+const editingUser = ref<User | null>(null)
+const secret = ref<UserSecret | null>(null)
 const pinFor = ref<User | null>(null)
 const pinValue = ref('')
 const secretOpen = useOpenWhile(secret)
 const pinOpen = useOpenWhile(pinFor)
 
-function startAddUser() {
-  Object.assign(newUser, blankUser)
-  userError.value = null
-  adding.value = true
+function openUserForm(user: User | null) {
+  editingUser.value = user
+  userFormOpen.value = true
 }
 
-async function addUser() {
-  const result = await runAddUser(() => api.post<{ data: User, temporary_password: string }>('/users', { ...newUser, email: newUser.email || null, pin: roleCanApprove(newUser.role) ? newUser.pin : null }))
-  if (result) {
-    secret.value = { name: result.data.name, password: result.temporary_password }
-    adding.value = false
-    refreshUsers()
-  }
+function onUserSaved(created: UserSecret | null) {
+  userFormOpen.value = false
+  secret.value = created
+  refreshUsers()
+}
+
+function userLine(user: User): string {
+  const login = user.signs_in_with_pin ? (user.has_app_login ? mobileNumber(user.mobile) : 'No app login') : user.email ?? user.username
+
+  return `${login} · ${user.is_active ? (user.last_login_at ? `Signed in ${when(user.last_login_at)}` : 'Never signed in') : 'Deactivated'}`
 }
 
 async function toggleActive(user: User) {
@@ -159,7 +161,7 @@ async function toggleActive(user: User) {
 async function resetPassword(user: User) {
   const result = await run(() => api.post<{ temporary_password: string }>(`/users/${user.id}/reset-password`))
   if (result) {
-    secret.value = { name: user.name, password: result.temporary_password }
+    secret.value = { name: user.name, kind: 'password', value: result.temporary_password }
   }
 }
 
@@ -200,7 +202,7 @@ async function startExport() {
               label="Add user"
               icon="i-lucide-user-plus"
               color="secondary"
-              @click="startAddUser"
+              @click="openUserForm(null)"
             />
           </div>
 
@@ -223,9 +225,17 @@ async function startExport() {
                   :variant="roleCanApprove(user.role) ? 'solid' : 'soft'"
                   class="ms-1"
                 /></span>
-                <span class="text-sm text-muted">{{ user.email ?? user.username }} · {{ user.is_active ? (user.last_login_at ? `Signed in ${when(user.last_login_at)}` : 'Never signed in') : 'Deactivated' }}</span>
+                <span class="text-sm text-muted">{{ userLine(user) }}</span>
               </div>
               <UButton
+                label="Edit"
+                color="neutral"
+                variant="outline"
+                :aria-label="`Edit ${user.name}`"
+                @click="openUserForm(user)"
+              />
+              <UButton
+                v-if="!user.signs_in_with_pin"
                 label="Reset password"
                 color="neutral"
                 variant="outline"
@@ -469,105 +479,29 @@ async function startExport() {
     </div>
 
     <USlideover
-      v-model:open="adding"
-      title="Add user"
-      :ui="{ content: 'max-w-xl', body: 'bg-concrete' }"
+      v-model:open="userFormOpen"
+      :title="editingUser ? `Edit ${editingUser.name}` : 'Add user'"
+      :ui="{ content: 'sm:max-w-xl', body: 'bg-default' }"
     >
       <template #body>
-        <form
-          class="flex flex-col gap-4"
-          novalidate
-          @submit.prevent="addUser"
-        >
-          <UFormField
-            label="Full name"
-            required
-            :error="userError?.field('name')"
-          >
-            <UInput
-              v-model="newUser.name"
-              class="w-full"
-              autofocus
-            />
-          </UFormField>
-          <div class="grid grid-cols-1 items-start gap-x-3 gap-y-4 sm:grid-cols-2">
-            <UFormField
-              label="Username"
-              required
-              :error="userError?.field('username')"
-            >
-              <UInput
-                v-model="newUser.username"
-                autocomplete="off"
-                class="w-full"
-              />
-            </UFormField>
-            <UiField
-              label="Email"
-              hint="optional"
-              info="For password resets. Without one, the Owner resets the password here."
-              :error="userError?.field('email')"
-            >
-              <UInput
-                v-model="newUser.email"
-                type="email"
-                class="w-full"
-              />
-            </UiField>
-          </div>
-          <UFormField
-            label="Role"
-            required
-            :error="userError?.field('role')"
-          >
-            <UiChipGroup
-              v-model="newUser.role"
-              :options="roleOptions"
-              look="tile"
-              label="Role"
-            />
-          </UFormField>
-          <UiField
-            v-if="roleCanApprove(newUser.role)"
-            label="Owner PIN"
-            info="4 digits. Approves discounts, voids and other actions over the clerk limits."
-            :error="userError?.field('pin')"
-          >
-            <UInput
-              v-model="newUser.pin"
-              type="password"
-              inputmode="numeric"
-              maxlength="4"
-              autocomplete="off"
-              class="w-full"
-            />
-          </UiField>
-          <div class="flex justify-end gap-2">
-            <UButton
-              label="Cancel"
-              color="neutral"
-              variant="outline"
-              @click="adding = false"
-            />
-            <UButton
-              type="submit"
-              label="Create user"
-              color="primary"
-              :loading="addingUser"
-            />
-          </div>
-        </form>
+        <AdminUserForm
+          :key="editingUser?.id ?? 'new'"
+          :user="editingUser"
+          :roles="roles ?? []"
+          @saved="onUserSaved"
+          @cancel="userFormOpen = false"
+        />
       </template>
     </USlideover>
 
     <UModal
       v-model:open="secretOpen"
-      title="Temporary password"
+      :title="secret?.kind === 'pin' ? 'Temporary PIN' : 'Temporary password'"
       :description="`Share it with ${secret?.name} in person. It is shown only once; they must change it on first sign-in.`"
     >
       <template #body>
         <div class="rounded-xl bg-sand p-4 text-center font-mono text-2xl font-bold tracking-wider">
-          {{ secret?.password }}
+          {{ secret?.kind === 'pin' ? spacedPin(secret.value) : secret?.value }}
         </div>
       </template>
     </UModal>
@@ -577,14 +511,11 @@ async function startExport() {
       :title="`New PIN for ${pinFor?.name}`"
     >
       <template #body>
-        <UInput
+        <UiPinInput
           v-model="pinValue"
-          type="password"
-          inputmode="numeric"
-          maxlength="4"
-          size="xl"
-          class="w-full"
-          placeholder="4 digits"
+          :length="4"
+          label="New 4-digit PIN"
+          can-show
         />
       </template>
       <template #footer>

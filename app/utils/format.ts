@@ -61,3 +61,56 @@ export function shortDate(iso: string | null | undefined): string {
 export function productCount(count: number | undefined): string {
   return `${count ?? 0} ${count === 1 ? 'product' : 'products'}`
 }
+
+// The time clock always shows the store's time, whatever the phone is set to.
+const STORE_TIME_ZONE = 'Asia/Manila'
+const clockFormatter = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: STORE_TIME_ZONE })
+const clockDateFormatter = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: STORE_TIME_ZONE })
+const todayFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: STORE_TIME_ZONE })
+const calendarDayFormatters = {
+  long: new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }),
+  short: new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }),
+  weekday: new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'UTC' })
+}
+const dayRangeFormatter = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+
+/** First and last day, both included, as plain days (YYYY-MM-DD). */
+export interface DayRange {
+  from: string
+  to: string
+}
+
+/** "09:17 PM" */
+export function clockTime(iso: string | null | undefined): string {
+  return iso ? clockFormatter.format(new Date(iso)) : '—'
+}
+
+/** "Dec 24, 12:58 AM" */
+export function clockDateTime(iso: string | null | undefined): string {
+  return iso ? `${clockDateFormatter.format(new Date(iso))}, ${clockTime(iso)}` : '—'
+}
+
+/** "Sunday, December 27" */
+export function storeToday(iso: string): string {
+  return todayFormatter.format(new Date(iso))
+}
+
+/** A plain day (YYYY-MM-DD) has no time zone: "December 23, 2026", "Dec 23" or "Wed". */
+export function calendarDay(day: string, style: keyof typeof calendarDayFormatters = 'long'): string {
+  return calendarDayFormatters[style].format(new Date(`${day}T00:00:00Z`))
+}
+
+/** "Dec 21 – 27, 2026", "Dec 29, 2026 – Jan 4, 2027", or the one day. */
+export function dayRange({ from, to }: DayRange): string {
+  return dayRangeFormatter.formatRange(new Date(`${from}T00:00:00Z`), new Date(`${to}T00:00:00Z`))
+}
+
+/** "26.91 hrs" */
+export function hours(value: number | null | undefined): string {
+  return `${(value ?? 0).toFixed(2)} hrs`
+}
+
+/** "0917 800 1122" */
+export function mobileNumber(mobile: string | null | undefined): string {
+  return mobile ? mobile.replace(/^(\d{4})(\d{3})(\d{4})$/, '$1 $2 $3') : ''
+}

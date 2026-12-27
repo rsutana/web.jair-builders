@@ -13,13 +13,24 @@ export interface User {
   id: number
   name: string
   initials: string
-  username: string
+  /** None for people who sign in with a PIN. */
+  username: string | null
   email: string | null
   role: UserRole
   role_label: string
   is_active: boolean
+  /** Philippine mobile as 09XXXXXXXXX. */
+  mobile: string | null
   has_pin: boolean
+  /** The role signs in with a mobile number and a 6-digit PIN (employees). */
+  signs_in_with_pin: boolean
+  has_app_login: boolean
+  /** Also for a temporary sign-in PIN. */
   must_change_password: boolean
+  /** Contact and notes only for people who manage users. */
+  emergency_contact_name?: string | null
+  emergency_contact_mobile?: string | null
+  notes?: string | null
   last_login_at: string | null
   permissions?: Permission[]
 }
@@ -563,6 +574,7 @@ export interface AuthorizationActionRow extends LookupRow { is_pin_required: boo
 export interface NegativeStockPolicyRow extends LookupRow { allows_override: boolean }
 export interface DocumentTypeRow extends LookupRow { prefix: string, pad_length: number }
 export interface PurchaseOrderStatusRow extends LookupRow { is_receivable: boolean }
+export interface TimeEntryTypeRow extends LookupRow { is_counted: boolean }
 export interface PermissionRow extends LookupRow { group: string }
 
 export interface LookupList<T extends LookupRow = LookupRow> {
@@ -587,6 +599,8 @@ export interface Lookups {
   'sale-statuses': LookupList
   'stock-buckets': LookupList
   'stock-movement-types': LookupList
+  'time-punch-types': LookupList
+  'time-entry-types': LookupList<TimeEntryTypeRow>
   'roles': LookupList
   'permissions': LookupList<PermissionRow>
 }
@@ -601,6 +615,86 @@ export interface Role {
   tone: Tone | null
   is_active: boolean
   is_system: boolean
+  /** Signs in with a mobile number and PIN; can only hold permissions of the Employee group. */
+  is_app_login: boolean
   permissions: string[]
   user_count: number | null
+}
+
+/** Code from `time_punch_types`: time_in, break_start, break_end, time_out. */
+export type TimePunchType = string
+export type TimeEntryState = 'closed' | 'running' | 'missing_time_out'
+
+export interface TimeClockDay {
+  /** YYYY-MM-DD */
+  date: string
+  first_in: string | null
+  last_out: string | null
+  hours: number
+  break_hours: number
+  state: TimeEntryState | 'none'
+}
+
+export interface TimeClockStatus {
+  state: 'out' | 'working' | 'on_break'
+  since: string | null
+  shift_started_at: string | null
+  /** What may be tapped now, in order. */
+  actions: TimePunchType[]
+  server_time: string
+  /** Last 7 days, today first. */
+  week: TimeClockDay[]
+}
+
+export interface TimePunch {
+  id: number
+  type: TimePunchType
+  type_label: string
+  punched_at: string
+  device_time: string | null
+  ip_address: string | null
+  latitude: number
+  longitude: number
+  location_accuracy_m: number | null
+  device_id: string | null
+  device_model: string | null
+  platform: string | null
+  user_agent: string | null
+}
+
+export interface TimeEmployee {
+  id: number
+  name: string
+  initials: string
+  is_active: boolean
+}
+
+export interface TimeEntry {
+  id: number
+  /** Day the shift started (YYYY-MM-DD), also for entries after midnight. */
+  work_date: string
+  type: string
+  type_label: string
+  is_counted: boolean
+  started_at: string
+  ended_at: string | null
+  hours: number | null
+  state: TimeEntryState
+  updated_at: string
+  correction: { at: string, by: string | null, reason: string } | null
+  /** Back office only (GET /time-records). No punch: the Owner entered the time. */
+  employee?: TimeEmployee
+  start_punch?: TimePunch | null
+  end_punch?: TimePunch | null
+}
+
+export interface TimeEntryList extends Paginated<TimeEntry> {
+  meta: Paginated<TimeEntry>['meta'] & {
+    first_day: string
+    last_day: string
+    total_hours: number
+    break_hours: number
+    missing_count: number
+    employees?: TimeEmployee[]
+  }
 }

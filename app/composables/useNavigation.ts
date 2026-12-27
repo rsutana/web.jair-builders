@@ -7,6 +7,8 @@ interface NavEntry {
   to: string
   permission: Permission
   badgeKey?: 'stock' | 'purchasing'
+  /** Not highlighted on the pages below it, which have their own entry. */
+  isExact?: boolean
 }
 
 const entries: NavEntry[] = [
@@ -16,8 +18,15 @@ const entries: NavEntry[] = [
   { label: 'Stock', icon: 'i-lucide-chart-column', to: '/stock', permission: 'manage-stock', badgeKey: 'stock' },
   { label: 'Purchasing', icon: 'i-lucide-truck', to: '/purchasing', permission: 'manage-purchasing', badgeKey: 'purchasing' },
   { label: 'Customers', icon: 'i-lucide-users', to: '/customers', permission: 'manage-customers' },
+  { label: 'Time records', icon: 'i-lucide-clock', to: '/time-records', permission: 'manage-time-records' },
   { label: 'Reports', icon: 'i-lucide-chart-no-axes-column', to: '/reports', permission: 'view-reports' },
   { label: 'Users & settings', icon: 'i-lucide-shield', to: '/admin', permission: 'manage-settings' }
+]
+
+/** The whole menu of people who sign in with a PIN. Not told by permission: the Owner has that one too. */
+const employeeEntries: NavEntry[] = [
+  { label: 'Dashboard', icon: 'i-lucide-layout-dashboard', to: '/my', permission: 'use-time-clock', isExact: true },
+  { label: 'Time Clock', icon: 'i-lucide-clock', to: '/my/time-clock', permission: 'use-time-clock' }
 ]
 
 /** Badge counts shown beside Stock and Purchasing; filled by the dashboard summary. */
@@ -36,9 +45,10 @@ export function useNavigation() {
   const route = useRoute()
 
   /** Also on the pages below it (`/admin/roles`); the router's own check misses those. */
-  const isOpen = ({ to }: NavEntry) => route.path === to || route.path.startsWith(`${to}/`)
+  const isOpen = ({ to, isExact }: NavEntry) => route.path === to || (!isExact && route.path.startsWith(`${to}/`))
+  const menu = computed(() => auth.user?.signs_in_with_pin ? employeeEntries : entries)
 
-  const items = computed<NavigationMenuItem[]>(() => entries
+  const items = computed<NavigationMenuItem[]>(() => menu.value
     .filter(entry => auth.can(entry.permission))
     .map(entry => ({
       label: entry.label,
@@ -48,7 +58,7 @@ export function useNavigation() {
       badge: entry.badgeKey && badges.value[entry.badgeKey] ? String(badges.value[entry.badgeKey]) : undefined
     })))
 
-  const current = computed(() => entries.find(isOpen)?.label ?? '')
+  const current = computed(() => menu.value.find(isOpen)?.label ?? '')
 
   return { items, current }
 }

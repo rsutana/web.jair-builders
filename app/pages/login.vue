@@ -4,18 +4,37 @@ definePageMeta({ layout: 'auth', public: true, guestOnly: true })
 const auth = useAuthStore()
 const route = useRoute()
 
-const form = reactive({ login: '', password: '', remember: true })
+/** Remembered on this device: an employee's phone opens on the PIN, the counter on the password. */
+const mode = useLocalStorage<'password' | 'pin'>('sign-in-with', 'password')
+const modes = [
+  { value: 'password' as const, label: 'Username', sub: 'Owner and clerks', icon: 'i-lucide-user' },
+  { value: 'pin' as const, label: 'Mobile no. and PIN', sub: 'Employees', icon: 'i-lucide-smartphone' }
+]
+const isPin = computed(() => mode.value === 'pin')
+
+const form = reactive({ login: '', password: '', mobile: '', pin: '', remember: true })
 const showPassword = ref(false)
 const { busy: loading, error, run } = useAction()
+const canSubmit = computed(() => isPin.value ? !!form.mobile.trim() && /^\d{6}$/.test(form.pin) : !!form.login.trim() && !!form.password)
+
+watch(mode, () => {
+  error.value = null
+  showPassword.value = false
+})
 
 async function submit() {
   await run(async () => {
-    await auth.login(form.login.trim(), form.password, form.remember)
+    if (isPin.value) {
+      await auth.loginWithPin(form.mobile.trim(), form.pin, form.remember)
+    } else {
+      await auth.login(form.login.trim(), form.password, form.remember)
+    }
     const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/') ? route.query.redirect : null
     await navigateTo(redirect ?? auth.landingRoute())
   })
   if (error.value) {
     form.password = ''
+    form.pin = ''
   }
 }
 </script>
@@ -30,45 +49,92 @@ async function submit() {
       Sign in
     </h1>
 
-    <UFormField
-      label="Username or email"
-      size="xl"
-      :error="!!error?.field('login')"
-    >
-      <UInput
-        v-model="form.login"
-        autocomplete="username"
-        autofocus
-        size="xl"
-        class="w-full"
-        :ui="{ base: 'h-14 text-lg' }"
-      />
-    </UFormField>
+    <UiChipGroup
+      v-model="mode"
+      :options="modes"
+      look="tile"
+      compact
+      label="Sign in with"
+    />
 
-    <UFormField
-      label="Password"
-      size="xl"
-      :error="error?.field('password')"
-    >
-      <div class="flex gap-2">
+    <template v-if="isPin">
+      <UFormField
+        key="mobile"
+        label="Mobile number"
+        size="xl"
+        :error="!!error?.field('mobile')"
+      >
         <UInput
-          v-model="form.password"
-          :type="showPassword ? 'text' : 'password'"
-          autocomplete="current-password"
+          v-model="form.mobile"
+          type="tel"
+          autocomplete="username"
+          placeholder="0917 800 1122"
+          autofocus
           size="xl"
-          class="flex-1"
+          class="w-full"
           :ui="{ base: 'h-14 text-lg' }"
         />
-        <UButton
-          :label="showPassword ? 'Hide' : 'Show'"
-          color="neutral"
-          variant="outline"
-          size="xl"
-          class="h-14 min-w-22"
-          @click="showPassword = !showPassword"
+      </UFormField>
+
+      <UFormField
+        key="pin"
+        label="6-digit PIN"
+        size="xl"
+        :error="error?.field('pin')"
+      >
+        <UiPinInput
+          v-model="form.pin"
+          :length="6"
+          label="6-digit PIN"
+          size="lg"
+          can-show
         />
-      </div>
-    </UFormField>
+      </UFormField>
+    </template>
+
+    <template v-else>
+      <UFormField
+        key="login"
+        label="Username or email"
+        size="xl"
+        :error="!!error?.field('login')"
+      >
+        <UInput
+          v-model="form.login"
+          autocomplete="username"
+          autofocus
+          size="xl"
+          class="w-full"
+          :ui="{ base: 'h-14 text-lg' }"
+        />
+      </UFormField>
+
+      <UFormField
+        key="password"
+        label="Password"
+        size="xl"
+        :error="error?.field('password')"
+      >
+        <div class="flex gap-2">
+          <UInput
+            v-model="form.password"
+            :type="showPassword ? 'text' : 'password'"
+            autocomplete="current-password"
+            size="xl"
+            class="flex-1"
+            :ui="{ base: 'h-14 text-lg' }"
+          />
+          <UButton
+            :label="showPassword ? 'Hide' : 'Show'"
+            color="neutral"
+            variant="outline"
+            size="xl"
+            class="h-14 min-w-22"
+            @click="showPassword = !showPassword"
+          />
+        </div>
+      </UFormField>
+    </template>
 
     <UCheckbox
       v-model="form.remember"
@@ -85,10 +151,19 @@ async function submit() {
       block
       class="h-[60px] text-[19px]"
       :loading="loading"
-      :disabled="!form.login.trim() || !form.password"
+      :disabled="!canSubmit"
     />
 
-    <div class="flex justify-end">
+    <p
+      v-if="isPin"
+      class="text-right text-muted"
+    >
+      Forgot your PIN? Ask the Owner for a new one.
+    </p>
+    <div
+      v-else
+      class="flex justify-end"
+    >
       <UButton
         to="/forgot-password"
         label="Forgot password?"

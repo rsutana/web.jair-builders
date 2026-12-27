@@ -66,6 +66,11 @@ export default defineAppConfig({
         decrement: '[&>button]:size-11 [&>button]:text-ink'
       }
     },
+    // As tall as the fields; narrower on phones when six boxes don't fit.
+    pinInput: {
+      slots: { root: 'min-w-0 max-w-full', base: 'min-w-0' },
+      variants: { size: { lg: { base: 'size-12 text-lg' }, xl: { base: 'size-12 text-lg' } } }
+    },
     formField: {
       variants: {
         size: { lg: { root: 'text-base' } },

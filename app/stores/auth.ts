@@ -13,10 +13,15 @@ export const useAuthStore = defineStore('auth', () => {
     return user.value?.permissions?.includes(permission) ?? false
   }
 
-  /** People who see reports start on the dashboard; everyone else on the POS. */
+  /** People who see reports start on the dashboard, employees on their own page, everyone else on the POS. */
   function landingRoute(): string {
-    return can('view-reports') ? '/dashboard' : '/pos'
+    if (can('view-reports')) return '/dashboard'
+
+    return can('use-time-clock') && !can('use-pos') ? '/my' : '/pos'
   }
+
+  /** Where the user replaces a temporary password or PIN. */
+  const newSecretRoute = computed(() => user.value?.signs_in_with_pin ? '/account/pin' : '/account/password')
 
   async function fetchMe(): Promise<User | null> {
     try {
@@ -31,9 +36,17 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function login(login: string, password: string, remember: boolean): Promise<User> {
+    return signIn('/login', { login, password, remember })
+  }
+
+  async function loginWithPin(mobile: string, pin: string, remember: boolean): Promise<User> {
+    return signIn('/login/pin', { mobile, pin, remember })
+  }
+
+  async function signIn(path: string, body: Record<string, unknown>): Promise<User> {
     const api = useApi()
     await api.ensureCsrf(true)
-    user.value = await api.post<User>('/login', { login, password, remember })
+    user.value = await api.post<User>(path, body)
     loaded.value = true
 
     return user.value
@@ -56,5 +69,5 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = next
   }
 
-  return { user, loaded, canApprove, isSignedIn, can, landingRoute, fetchMe, login, logout, clear, setUser }
+  return { user, loaded, canApprove, isSignedIn, can, landingRoute, newSecretRoute, fetchMe, login, loginWithPin, logout, clear, setUser }
 })
