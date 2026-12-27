@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Back office. Normal flow instead of Nuxt UI's fixed shell: the browser window is the only page scrollbar. */
 const { items } = useNavigation()
 const badges = useNavBadges()
 const auth = useAuthStore()
@@ -14,21 +15,26 @@ onMounted(loadBadges)
 watch(() => route.path, loadBadges)
 
 const navUi = {
-  link: 'min-h-12 px-3 text-[15px] font-semibold text-white hover:text-white data-active:text-ink before:inset-0 hover:before:bg-secondary-700 data-active:before:bg-concrete data-active:hover:before:bg-concrete',
-  linkLeadingIcon: 'text-white group-hover:text-white group-data-active:text-ink',
+  // Short windows (a 768px screen with browser bars): tighter rows, so the menu needs no scrollbar.
+  link: 'min-h-12 gap-3 px-3 [@media(max-height:719px)]:min-h-10 text-[15px] font-semibold text-white hover:text-white data-active:text-white before:inset-0 hover:before:bg-secondary-700 data-active:before:bg-secondary-400 data-active:hover:before:bg-secondary-400',
+  linkLeadingIcon: 'text-white group-hover:text-white group-data-active:text-white',
   linkTrailingBadge: 'bg-primary text-ink font-bold'
 }
 </script>
 
 <template>
-  <UDashboardGroup storage="local">
+  <UDashboardGroup
+    storage="local"
+    class="relative inset-auto min-h-svh overflow-visible"
+  >
     <UDashboardSidebar
       collapsible
       :toggle="{ class: 'text-white hover:bg-secondary-700 active:bg-secondary-700' }"
       :ui="{
-        root: 'bg-secondary-500 border-none text-white data-[collapsed=false]:min-w-56',
+        root: 'sticky top-0 h-svh bg-secondary-500 border-none text-white data-[collapsed=false]:min-w-56',
         content: 'bg-secondary-500 text-white',
         header: 'h-auto py-4',
+        body: '[scrollbar-color:var(--color-steel-400)_transparent] [scrollbar-width:thin]',
         footer: 'border-t border-secondary-700 py-3'
       }"
     >
@@ -68,7 +74,7 @@ const navUi = {
       <template #footer="{ collapsed }">
         <AppUserFooter
           :collapsed="collapsed"
-          dark
+          :class="collapsed ? 'flex-col' : ''"
         />
       </template>
     </UDashboardSidebar>

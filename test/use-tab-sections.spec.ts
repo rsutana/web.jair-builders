@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 const groups = [
   { label: 'Levels', items: [{ value: 'onhand', label: 'On hand', icon: 'i-lucide-package' }] },
@@ -19,6 +19,17 @@ describe('useTabSections', () => {
 
     await navigateTo('/login?tab=ledger')
     expect(tab.value).toBe('ledger')
+  })
+
+  it('starts another section at the top of the page', async () => {
+    await navigateTo('/login?tab=onhand')
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    useTabSections(groups)
+
+    await navigateTo('/login?tab=ledger')
+    await nextTick()
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0 })
+    scrollTo.mockRestore()
   })
 
   it('links every section to its tab on the same page', async () => {

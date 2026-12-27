@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Back-office page: the browser window scrolls, the title bar stays. Stick things below it at `top-(--ui-header-height)`. */
 defineProps<{ title: string, description?: string, id?: string }>()
 
 /** Phones: the actions get their own row, or they would cover the title. */
@@ -8,12 +9,12 @@ const isSmall = useMediaQuery('(max-width: 767px)')
 <template>
   <UDashboardPanel
     :id="id"
-    :ui="{ body: 'gap-5 sm:gap-6 sm:p-8 max-xl:*:shrink-0' }"
+    :ui="{ body: 'overflow-visible gap-5 sm:gap-6 sm:p-8 max-xl:*:shrink-0' }"
   >
     <template #header>
       <UDashboardNavbar
         :title="title"
-        :ui="{ title: 'font-display text-xl font-bold sm:text-2xl', root: 'bg-concrete' }"
+        :ui="{ title: 'font-display text-xl font-bold sm:text-2xl', root: 'sticky top-0 z-20 bg-concrete' }"
       >
         <template #leading>
           <UDashboardSidebarCollapse />

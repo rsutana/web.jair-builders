@@ -52,19 +52,18 @@ const { sections, tab } = useTabSections([
     { value: 'business', label: 'Business and tax', icon: 'i-lucide-building-2' },
     { value: 'categories', label: 'Product categories', icon: 'i-lucide-tags' },
     { value: 'brands', label: 'Brands', icon: 'i-lucide-badge-check' },
-    {
-      value: 'lists',
-      label: 'Lists',
-      icon: 'i-lucide-list-checks',
-      children: editableLists.map(({ name, title }) => ({ value: name, label: title, to: { path: '/admin', query: { tab: 'lists', list: name } } }))
-    }
+    { value: 'lists', label: 'Lists', icon: 'i-lucide-list-checks' }
   ] },
   { label: 'Data', items: [
     { value: 'backups', label: 'Backups', icon: 'i-lucide-archive' }
   ] }
 ])
-const content = useTemplateRef<HTMLElement>('content')
-const { current: currentList, jump } = useSectionScroll(content, () => tab.value === 'lists' ? editableLists.map(list => list.name) : [], () => String(route.query.list ?? ''))
+/** The list shown in Lists, kept in the URL (`?tab=lists&list=units`); unknown opens the first. */
+const currentList = computed({
+  get: () => (editableLists.find(list => list.name === route.query.list) ?? editableLists[0]!).name,
+  set: name => navigateTo({ path: '/admin', query: { tab: 'lists', list: name } })
+})
+const currentListTitle = computed(() => editableLists.find(list => list.name === currentList.value)?.title ?? '')
 
 async function reloadLookups() {
   await lookupsApi.load(true)
@@ -189,14 +188,9 @@ async function startExport() {
         label="Settings sections"
         :groups="sections"
         :active="tab"
-        :active-child="currentList"
-        @select-child="jump"
       />
 
-      <div
-        ref="content"
-        class="flex min-w-0 flex-col gap-4"
-      >
+      <div class="flex min-w-0 flex-col gap-4">
         <template v-if="tab === 'users'">
           <div class="flex justify-end">
             <UButton
@@ -262,17 +256,24 @@ async function startExport() {
         <AdminBrandEditor v-else-if="tab === 'brands'" />
 
         <template v-else-if="tab === 'lists' && lookups">
+          <UFormField label="List">
+            <USelectMenu
+              v-model="currentList"
+              :items="editableLists"
+              value-key="name"
+              label-key="title"
+              :search-input="{ placeholder: 'Find list' }"
+              class="w-full sm:max-w-sm"
+            />
+          </UFormField>
           <p class="text-muted">
             Drag an entry by its handle to change the order; it is saved right away. Rename entries, add your own where a list allows it, or turn entries off. Entries marked “system” are used by the app: their code and behavior stay fixed.
           </p>
           <AdminListEditor
-            v-for="item in editableLists"
-            :id="item.name"
-            :key="item.name"
-            :name="item.name"
-            :title="item.title"
-            :list="lookups[item.name]"
-            class="max-xl:scroll-mt-14"
+            :key="currentList"
+            :name="currentList"
+            :title="currentListTitle"
+            :list="lookups[currentList]"
             @changed="reloadLookups"
           />
         </template>
@@ -455,7 +456,7 @@ async function startExport() {
 
         <div
           v-if="dirtyCount && (tab === 'rules' || tab === 'business')"
-          class="sticky bottom-0 flex items-center gap-3 rounded-2xl bg-secondary-500 p-4 text-white shadow-lg"
+          class="sticky bottom-4 z-10 flex items-center gap-3 rounded-2xl bg-secondary-500 p-4 text-white shadow-lg"
         >
           <span class="flex-1 font-semibold">{{ dirtyCount }} unsaved change(s)</span>
           <UButton

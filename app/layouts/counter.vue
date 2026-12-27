@@ -30,10 +30,7 @@ const auth = useAuthStore()
           class="min-h-10 bg-secondary-700 hover:bg-secondary-400"
           :ui="{ label: 'max-md:sr-only' }"
         />
-        <AppUserFooter
-          dark
-          collapsed
-        />
+        <AppUserFooter collapsed />
       </div>
     </header>
     <div class="min-h-0 flex-1">

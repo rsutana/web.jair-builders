@@ -11,8 +11,9 @@ export default defineNuxtConfig({
   // Internal counter + back-office app behind a login: render on the client only.
   ssr: false,
 
+  // Off by default: its button adds a second scrollbar to every page. `NUXT_DEVTOOLS=1 pnpm dev` turns it on.
   devtools: {
-    enabled: true
+    enabled: process.env.NUXT_DEVTOOLS === '1'
   },
 
   app: {
