@@ -23,6 +23,13 @@ const entries: NavEntry[] = [
 /** Badge counts shown beside Stock and Purchasing; filled by the dashboard summary. */
 export const useNavBadges = () => useState<{ stock: number, purchasing: number }>('nav-badges', () => ({ stock: 0, purchasing: 0 }))
 
+/** Can open a sidebar page besides Sales & returns. Without one (clerks) there is no sidebar. Safe in middleware. */
+export function useHasBackOffice(): boolean {
+  const auth = useAuthStore()
+
+  return entries.some(({ to, permission }) => to !== '/sales' && auth.can(permission))
+}
+
 export function useNavigation() {
   const auth = useAuthStore()
   const badges = useNavBadges()

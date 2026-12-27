@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const auth = useAuthStore()
+const route = useRoute()
 </script>
 
 <template>
@@ -21,8 +22,18 @@ const auth = useAuthStore()
           class="min-h-10 bg-secondary-700 hover:bg-secondary-400"
           :ui="{ label: 'max-md:sr-only' }"
         />
+        <!-- Clerks see Sales & returns in this layout: the way back, not a link to itself. -->
         <UButton
-          v-else
+          v-else-if="route.path === '/sales' && auth.can('use-pos')"
+          to="/pos"
+          icon="i-lucide-scan-barcode"
+          label="Point of sale"
+          color="primary"
+          class="min-h-10"
+          :ui="{ label: 'max-md:sr-only' }"
+        />
+        <UButton
+          v-else-if="route.path !== '/sales'"
           to="/sales"
           icon="i-lucide-receipt"
           label="Sales & returns"
@@ -33,7 +44,7 @@ const auth = useAuthStore()
         <AppUserFooter collapsed />
       </div>
     </header>
-    <div class="min-h-0 flex-1">
+    <div class="min-h-0 flex-1 overflow-y-auto">
       <slot />
     </div>
   </div>

@@ -19,9 +19,9 @@ Design source and phases: see `../CLAUDE.md`. Load the `nuxt-ui` skill before UI
 
 - `app/stores/auth.ts` (Pinia): `user`, `can()`, `canApprove` (`authorize-overrides`), `landingRoute()` (`view-reports` → `/dashboard`, else `/pos`). Never branch on role codes; roles are editable data.
 - `app/middleware/auth.global.ts` reads page meta: `public`, `guestOnly`, `permission`. Users with `must_change_password` are sent to `/account/password`.
-- Layouts: `default` (back office: `UDashboardGroup` + steel `UDashboardSidebar`, in normal flow), `counter` (full-screen POS/Sales; pages use `layout: false` + `<NuxtLayout name="counter">`), `auth` (steel side panel).
-- Back-office pages wrap content in `<AppPagePanel title>` (navbar, optional `#toolbar`, `#actions`).
-- **One scrollbar: the browser window.** The sidebar and the page's title bar are sticky; no scroll areas inside a back-office page (only sideways ones). Stick things below the title bar at `top-(--ui-header-height)`. `/pos` and `/sales` keep their own fixed panes.
+- Layouts: `default` (back office: `UDashboardGroup` + steel `UDashboardSidebar`, in normal flow), `counter` (dark header; the full-screen POS uses `layout: false` + `<NuxtLayout name="counter">`). `/sales` is a back-office page (sidebar), but its page middleware switches users without any other back-office page (`useHasBackOffice()`, clerks) to `counter`, `auth` (steel side panel).
+- Back-office pages wrap content in `<AppPagePanel title>` (navbar, optional `#toolbar`, `#actions`). `is-counter`: no sidebar buttons, for a page shown in the counter layout.
+- **One scrollbar: the browser window.** The sidebar and the page's title bar are sticky; no scroll areas inside a back-office page (only sideways ones). Stick things below the title bar at `top-(--ui-header-height)`. `/pos` keeps its own fixed panes; in the counter layout the page scrolls below the dark header.
 
 ## Look (design canvas "hi-vis workshop")
 
@@ -40,7 +40,7 @@ Every screen works from 360px wide; the counter (1366×768) is the main layout, 
 - Nothing scrolls sideways except report tables (first column stays put) and filter pills (`UiChipGroup scroll`, one row below lg). Grid columns that hold a scroller need `minmax(0,1fr)`.
 - Tables: secondary columns get `meta: hideBelow.md | .xl | ['2xl']`, the main one `meta: mainColumn` (`app/utils/table.ts`); repeat what matters under the main cell (`md:hidden`). Rows that open something: `@select` (pointer, hover, press and focus styles come from `app.config.ts`) plus `openColumn()` as the last column, an arrow for touch screens. Rows that do nothing get neither. Sortable headers: `sortHeader(label, 'right')` with `enableSorting: true` and `sortDescFirst`; paginated lists sort on the server (`v-model:sorting` + `manualSorting`, order in the URL, see `/stock`).
 - `AppPagePanel` moves `#actions` to its own row below 768px. Cards with their own overflow never shrink below xl.
-- `/pos` shows products or cart below md, `/sales` list or receipt below lg, each with a back button.
+- `/pos` shows products or cart below md, with a back button.
 - Choice tiles go one per row on phones; `compact` keeps the columns and drops the descriptions (pay sheet, Owner PIN).
 - Inputs stay 16px on phones (smaller text makes iPhones zoom in). The Owner PIN pad must fit at 390×664 (iPhone Safari with its bars); the pay keypad scrolls its last rows there.
 
@@ -76,12 +76,13 @@ Logic used by 2+ pages/components lives here; pages and components keep only wir
 | `useCatalog()` | categories, brands + suppliers, cached per session; `categoryItems` (with icons) for every category picker; `reloadCategories()` / `reloadBrands()` after one changes |
 | `useStoreSettings()` | `GET /store` (business details, counter rules), cached |
 | `useNavigation()` / `useNavBadges()` | sidebar items + badge counts |
+| `useHasBackOffice()` | whether the user can open a sidebar page besides Sales & returns; safe in middleware |
 
 List searches use VueUse `refDebounced(search, 250)` directly (no wrapper).
 
 ## Screens
 
-`/login`, `/forgot-password`, `/reset-password`, `/account/password` (auth layout) · `/pos`, `/sales` (counter layout) · `/dashboard`, `/products?filter=low|out|nocost&category=<id>&brand=<id>`, `/stock/onhand|damaged|ledger` (Stock on hand also takes `?filter=&category=&brand=&supplier=&sort=&direction=desc`), `/purchasing`, `/purchasing/receive/:id|direct`, `/customers`, `/reports/:report`, `/admin/users|roles|rules|business|categories|brands|lists|backups` (`/admin/lists/units` etc. picks the list) (back office) · `/print/receipt/:id`, `/print/invoice/:id`, `/print/statement/:id`, `/print/label/:id`.
+`/login`, `/forgot-password`, `/reset-password`, `/account/password` (auth layout) · `/pos` (counter layout) · `/sales?day=yesterday|week|month` (no `day` = today; a search covers every day and picking a day clears it; a row opens `SalesSalePanel`; counter layout for clerks) · `/dashboard`, `/products?filter=low|out|nocost&category=<id>&brand=<id>`, `/stock/onhand|damaged|ledger` (Stock on hand also takes `?filter=&category=&brand=&supplier=&sort=&direction=desc`), `/purchasing`, `/purchasing/receive/:id|direct`, `/customers`, `/reports/:report`, `/admin/users|roles|rules|business|categories|brands|lists|backups` (`/admin/lists/units` etc. picks the list) (back office) · `/print/receipt/:id`, `/print/invoice/:id`, `/print/statement/:id`, `/print/label/:id`.
 Sections of a page (`UiSideNav`) are path segments, never `?tab=`: the page file is `[[section]].vue` with a fixed `key` in `definePageMeta`, so moving between sections keeps the page and what was typed. Filters and sorting combine, so they stay in the query. A sidebar item is also highlighted on the paths below it (`useNavigation()`).
 Reports render generically from the API's `columns[].type` via `utils/report-format.ts` `formatCell()`; KPI icons come from the API (`kpis[].icon`). Sidebar badges come from `GET /nav-counts` (`useNavBadges()`).
 

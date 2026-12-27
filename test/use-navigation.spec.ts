@@ -23,3 +23,15 @@ describe('useNavigation', () => {
     expect(useNavigation().items.value.filter(item => item.active).map(item => item.to)).toEqual(expected)
   })
 })
+
+describe('useHasBackOffice', () => {
+  it.each([
+    ['a clerk', ['use-pos', 'view-own-sales', 'create-returns', 'quick-add-customers'], false],
+    ['the owner', ['use-pos', 'view-own-sales', 'view-all-sales', 'view-reports', 'manage-settings'], true],
+    ['a stock keeper', ['view-own-sales', 'manage-stock'], true]
+  ])('for %s with %j is %s', (_who, permissions, expected) => {
+    useAuthStore().setUser({ permissions } as User)
+
+    expect(useHasBackOffice()).toBe(expected)
+  })
+})
