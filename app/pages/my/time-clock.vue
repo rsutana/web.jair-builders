@@ -11,12 +11,11 @@ const report = useTemplateRef<{ refresh: () => Promise<void> }>('report')
 const tapped = ref<TimePunchType | null>(null)
 const confirmOpen = ref(false)
 
-const STATE = {
-  out: { title: 'Not timed in', icon: 'i-lucide-moon', tone: 'neutral' },
-  working: { title: 'Working', icon: 'i-lucide-briefcase', tone: 'success' },
-  on_break: { title: 'On break', icon: 'i-lucide-coffee', tone: 'warning' }
+const TITLES = {
+  out: 'Not timed in',
+  working: 'Working',
+  on_break: 'On break'
 } as const
-const state = computed(() => status.value ? STATE[status.value.state] : null)
 
 /** Time out ends the shift, so it asks first. */
 function tap(type: TimePunchType) {
@@ -42,18 +41,15 @@ async function record(type: TimePunchType) {
 <template>
   <AppPagePanel title="Time Clock">
     <section class="flex flex-col gap-4 rounded-2xl bg-default p-4 ring ring-line sm:p-5">
-      <template v-if="status && state">
+      <template v-if="status">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div
-            class="flex items-center gap-3"
-            aria-live="polite"
-          >
-            <UiStatIcon
-              :name="state.icon"
-              :tone="state.tone"
-            />
-            <div class="flex flex-col">
-              <span class="font-display text-xl font-bold">{{ state.title }}</span>
+          <div class="flex items-center gap-4">
+            <TimeClockScene :state="status.state" />
+            <div
+              class="flex flex-col"
+              aria-live="polite"
+            >
+              <span class="font-display text-2xl font-bold">{{ TITLES[status.state] }}</span>
               <span class="text-muted">{{ status.since ? `Since ${clockTime(status.since)}` : storeToday(status.server_time) }}</span>
             </div>
           </div>
