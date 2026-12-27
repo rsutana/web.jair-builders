@@ -52,18 +52,21 @@ const { sections, tab } = useTabSections([
     { value: 'business', label: 'Business and tax', icon: 'i-lucide-building-2' },
     { value: 'categories', label: 'Product categories', icon: 'i-lucide-tags' },
     { value: 'brands', label: 'Brands', icon: 'i-lucide-badge-check' },
-    { value: 'lists', label: 'Lists', icon: 'i-lucide-list-checks' }
+    {
+      value: 'lists',
+      label: 'Lists',
+      icon: 'i-lucide-list-checks',
+      children: editableLists.map(({ name, title }) => ({ value: name, label: title, to: { path: '/admin', query: { tab: 'lists', list: name } } }))
+    }
   ] },
   { label: 'Data', items: [
     { value: 'backups', label: 'Backups', icon: 'i-lucide-archive' }
   ] }
 ])
 /** The list shown in Lists, kept in the URL (`?tab=lists&list=units`); unknown opens the first. */
-const currentList = computed({
-  get: () => (editableLists.find(list => list.name === route.query.list) ?? editableLists[0]!).name,
-  set: name => navigateTo({ path: '/admin', query: { tab: 'lists', list: name } })
-})
-const currentListTitle = computed(() => editableLists.find(list => list.name === currentList.value)?.title ?? '')
+const currentList = computed(() => editableLists.find(list => list.name === route.query.list) ?? editableLists[0]!)
+// The menu can be longer than the window: a list picked at its end still starts at the top.
+watch(currentList, () => window.scrollTo({ top: 0 }), { flush: 'post' })
 
 async function reloadLookups() {
   await lookupsApi.load(true)
@@ -188,6 +191,7 @@ async function startExport() {
         label="Settings sections"
         :groups="sections"
         :active="tab"
+        :active-child="currentList.name"
       />
 
       <div class="flex min-w-0 flex-col gap-4">
@@ -256,24 +260,14 @@ async function startExport() {
         <AdminBrandEditor v-else-if="tab === 'brands'" />
 
         <template v-else-if="tab === 'lists' && lookups">
-          <UFormField label="List">
-            <USelectMenu
-              v-model="currentList"
-              :items="editableLists"
-              value-key="name"
-              label-key="title"
-              :search-input="{ placeholder: 'Find list' }"
-              class="w-full sm:max-w-sm"
-            />
-          </UFormField>
           <p class="text-muted">
             Drag an entry by its handle to change the order; it is saved right away. Rename entries, add your own where a list allows it, or turn entries off. Entries marked “system” are used by the app: their code and behavior stay fixed.
           </p>
           <AdminListEditor
-            :key="currentList"
-            :name="currentList"
-            :title="currentListTitle"
-            :list="lookups[currentList]"
+            :key="currentList.name"
+            :name="currentList.name"
+            :title="currentList.title"
+            :list="lookups[currentList.name]"
             @changed="reloadLookups"
           />
         </template>

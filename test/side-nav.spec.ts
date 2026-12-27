@@ -24,4 +24,24 @@ describe('UiSideNav', () => {
     expect(marked(nav)).toEqual(['All products', 'Lumber'])
     expect(nav.get('button').text()).toBe('All products · Lumber')
   })
+
+  it('folds and unfolds a sub-menu from its row', async () => {
+    const lists = { ...item('lists', 'Lists'), children: [item('units', 'Units'), item('reasons', 'Reasons')] }
+    const groups = [{ label: 'Store', items: [item('users', 'Users'), lists] }]
+    const nav = await mountSuspended(UiSideNav, { props: { label: 'Settings', groups, active: 'users', activeChild: 'units' } })
+    const row = () => nav.get('[aria-controls$="-lists"]')
+
+    expect(row().attributes('aria-expanded')).toBe('false')
+    expect(marked(nav)).toEqual(['Users'])
+    await row().trigger('click')
+    expect(row().attributes('aria-expanded')).toBe('true')
+    await row().trigger('click')
+    expect(row().attributes('aria-expanded')).toBe('false')
+
+    // Opening a list opens its sub-menu, also from a link elsewhere.
+    await nav.setProps({ active: 'lists' })
+    expect(row().attributes('aria-expanded')).toBe('true')
+    expect(marked(nav)).toEqual(['Units'])
+    expect(nav.get('button').text()).toBe('Lists · Units')
+  })
 })
