@@ -114,7 +114,7 @@ function alsoIn({ brand, group }: Row): string {
             :trailing-icon="descending ? 'i-lucide-arrow-down-z-a' : 'i-lucide-arrow-down-a-z'"
             color="neutral"
             variant="ghost"
-            class="-mx-2.5 font-semibold"
+            class="-mx-2 min-h-10 px-2 font-semibold"
             :aria-label="descending ? 'Brand, sorted Z to A. Sort A to Z' : 'Brand, sorted A to Z. Sort Z to A'"
             @click="descending = !descending"
           />

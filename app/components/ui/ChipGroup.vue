@@ -74,7 +74,7 @@ function tone(option: ChipOption<T>) {
       :aria-pressed="model === option.value"
       :disabled="option.disabled"
       class="inline-flex h-12 items-center gap-2 sm:px-4.5 rounded-full border px-3 text-left whitespace-nowrap text-[15px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-      :class="model === option.value ? 'border-secondary-500 bg-secondary-500 text-white' : 'border-line bg-default text-ink hover:bg-sand'"
+      :class="model === option.value ? 'border-secondary-500 bg-secondary-500 text-white' : 'border-accented bg-default text-ink hover:bg-sand'"
       @click="model = option.value"
     >
       <UIcon

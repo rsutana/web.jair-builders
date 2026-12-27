@@ -226,7 +226,7 @@ async function confirmDamaged() {
                   icon="i-lucide-sliders-horizontal"
                   color="secondary"
                   variant="outline"
-                  class="min-h-10"
+                  class="min-h-11"
                   :ui="{ label: 'max-md:sr-only' }"
                   :aria-label="`Adjust ${row.original.name}`"
                   @click="adjusting = row.original"

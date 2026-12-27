@@ -23,7 +23,7 @@ const headingId = useId()
       <!-- Next to the title: a badge, a button. -->
       <slot name="heading" />
     </div>
-    <div class="flex flex-col gap-4 rounded-lg bg-concrete p-3 ring ring-line sm:p-4">
+    <div class="flex flex-col gap-5 rounded-lg bg-concrete p-3 ring ring-line sm:p-4">
       <slot />
     </div>
   </section>

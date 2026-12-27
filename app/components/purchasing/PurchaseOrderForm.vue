@@ -169,7 +169,7 @@ async function save(status: 'draft' | 'ordered') {
     </UFormField>
 
     <div class="flex flex-wrap items-center justify-end gap-2">
-      <span class="me-auto font-display text-xl font-bold max-sm:basis-full">{{ peso(total) }}</span>
+      <span class="basis-full font-display text-xl font-bold">{{ peso(total) }}</span>
       <UButton
         label="Cancel"
         color="neutral"

@@ -39,11 +39,14 @@ const fieldUi = computed(() => props.info && props.required
           >*</span>
         </span>
         <!-- The label is a <label for>: stop the tap from also focusing the input. -->
-        <span @click.prevent>
+        <span
+          class="flex"
+          @click.prevent
+        >
           <UPopover :content="{ side: 'top' }">
             <UButton
               icon="i-lucide-info"
-              size="xs"
+              size="md"
               color="neutral"
               variant="link"
               class="relative -my-1 p-1 text-muted before:absolute before:-inset-2 hover:text-default"

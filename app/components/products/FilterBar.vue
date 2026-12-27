@@ -39,7 +39,7 @@ const pickers = computed(() => [
         v-model="search"
         icon="i-lucide-search"
         :placeholder="placeholder"
-        class="w-full sm:max-w-sm sm:min-w-52 sm:flex-1"
+        class="w-full sm:max-w-sm sm:min-w-56 sm:flex-[1.5]"
         aria-label="Search products"
       />
       <USelectMenu

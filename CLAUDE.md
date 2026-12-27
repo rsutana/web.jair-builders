@@ -29,6 +29,7 @@ Design source and phases: see `../CLAUDE.md`. Load the `nuxt-ui` skill before UI
 - Use semantic classes (`text-muted`, `bg-elevated`, `bg-secondary-500`); ESLint rejects raw palette colors (`bg-steel-500`, `text-gray-500`).
 - Fonts: **Archivo** (`font-display`, headings and big money) + **Inter** body; tabular numbers everywhere.
 - Form fields: explanations go in `<UiField info="…">` (an (i) popover after the label, opens on tap), **never `help=` under the input**: it wraps and breaks row alignment. `hint` only for short tags like "optional". Multi-column field rows use `items-end`.
+- Control sizes are set once in `app/app.config.ts`: fields, pickers and buttons are 48px like the filter pills, 16px text in fields and labels, icon-only buttons 44px, 24px checkboxes, 44px rows in open lists. Don't set `size` or heights on back-office controls. Field outlines, outlined buttons and pills share `border-accented` (3:1 on white); placeholders are as dark as `text-muted`.
 - Touch: POS buttons 56px (`size="xl"`, `h-14`), keypad keys 64px (48px on phones), back-office controls 48px, ≥8px gaps. Destructive actions are `color="error"` and confirm first.
 - Formatting helpers (`app/utils/format.ts`): `peso()`, `qty(amount, unit)` (quantities always show their unit), `signedQty()`, `percent()`, `when()`.
 

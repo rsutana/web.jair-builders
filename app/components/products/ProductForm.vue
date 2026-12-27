@@ -198,7 +198,7 @@ async function save() {
     @submit.prevent="save"
   >
     <UiFormSection title="Details">
-      <div class="grid grid-cols-2 items-end gap-3">
+      <div class="grid grid-cols-2 items-end gap-x-3 gap-y-5">
         <UiField
           label="SKU"
           :required="!product"
@@ -240,7 +240,7 @@ async function save() {
           class="w-full"
         />
       </UFormField>
-      <div class="grid items-end gap-3 sm:grid-cols-[3fr_2fr]">
+      <div class="grid items-end gap-x-3 gap-y-5 sm:grid-cols-[3fr_2fr]">
         <UFormField
           label="Category"
           required
@@ -298,7 +298,7 @@ async function save() {
 
     <UiFormSection title="Pricing">
       <div
-        class="grid grid-cols-2 items-end gap-3 sm:grid-cols-3"
+        class="grid grid-cols-2 items-end gap-x-3 gap-y-5 sm:grid-cols-3"
       >
         <UFormField
           label="Selling price"
@@ -446,7 +446,7 @@ async function save() {
         </div>
       </dl>
       <div
-        class="grid grid-cols-2 items-end gap-3"
+        class="grid grid-cols-2 items-end gap-x-3 gap-y-5"
         :class="product ? '' : 'sm:grid-cols-3'"
       >
         <UiField

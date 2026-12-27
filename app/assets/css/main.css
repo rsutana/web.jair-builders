@@ -79,7 +79,11 @@
   --ui-radius: 0.5rem;
   --ui-text: var(--color-ink);
   --ui-text-highlighted: var(--color-ink);
+  /* Placeholders and field icons: dark enough to read (4.5:1 on white). */
+  --ui-text-dimmed: var(--ui-text-muted);
   --ui-border: var(--color-line);
+  /* Outline of fields and outlined buttons: 3:1 on white, so an empty box is easy to see. */
+  --ui-border-accented: #918B81;
   --ui-bg-muted: var(--color-sand);
 }
 
