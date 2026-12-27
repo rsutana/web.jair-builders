@@ -25,16 +25,14 @@ async function submit() {
     novalidate
     @submit.prevent="submit"
   >
-    <h1 class="font-display text-[34px] font-bold">
-      Choose a new password
-    </h1>
-    <UAlert
-      v-if="error?.field('email')"
-      color="error"
-      variant="soft"
-      :title="error.field('email')"
-      description="Ask for a new reset link; each one expires after 30 minutes."
-    />
+    <div>
+      <h1 class="font-display text-[34px] font-bold">
+        Choose a new password
+      </h1>
+      <p class="mt-1 text-[17px] text-muted">
+        Each reset link works for 30 minutes. If yours expired, ask for a new one.
+      </p>
+    </div>
     <UFormField
       label="New password"
       size="xl"

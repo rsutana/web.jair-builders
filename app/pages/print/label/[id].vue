@@ -9,7 +9,7 @@ const api = useApi()
 const product = ref<Product | null>(null)
 const store = ref<StoreSettings | null>(null)
 const copies = ref(1)
-const { error, run } = useAction()
+const { error, run } = useAction({ isSilent: true })
 
 onMounted(async () => {
   const loaded = await run(() => Promise.all([api.get<Product>(`/products/${route.params.id}`), useStoreSettings().load()]))

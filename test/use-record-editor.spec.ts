@@ -75,4 +75,21 @@ describe('useRecordEditor', () => {
     expect(removeOpen.value).toBe(false)
     expect(reload).toHaveBeenCalledTimes(2)
   })
+
+  it('uses the given key and leaves out what toBody drops', async () => {
+    api.patch.mockResolvedValue({ code: 'bag', name: 'Sack' })
+    const { edit, form, save } = useRecordEditor({
+      path: '/lookups/units',
+      keyOf: (row: { code: string, name: string }) => row.code,
+      toForm: row => ({ name: row?.name ?? '', behavior: 'cash' }),
+      toBody: ({ name, behavior }, row) => row ? { name } : { name, behavior },
+      reload: async () => {}
+    })
+
+    edit({ code: 'bag', name: 'Bag' })
+    form.name = 'Sack'
+    await save()
+
+    expect(api.patch).toHaveBeenCalledWith('/lookups/units/bag', { name: 'Sack' })
+  })
 })

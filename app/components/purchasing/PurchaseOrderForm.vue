@@ -168,13 +168,6 @@ async function save(status: 'draft' | 'ordered') {
       />
     </UFormField>
 
-    <UAlert
-      v-if="error"
-      color="error"
-      variant="soft"
-      :title="error.message"
-    />
-
     <div class="flex flex-wrap items-center justify-end gap-2">
       <span class="me-auto font-display text-xl font-bold max-sm:basis-full">{{ peso(total) }}</span>
       <UButton

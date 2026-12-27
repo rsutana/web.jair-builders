@@ -44,7 +44,7 @@ async function submit() {
       <UFormField
         label="Email"
         size="xl"
-        :error="error?.field('email') ?? (error && !error.isValidation ? error.message : undefined)"
+        :error="error?.field('email')"
       >
         <UInput
           v-model="email"

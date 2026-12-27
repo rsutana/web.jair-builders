@@ -21,16 +21,12 @@ const emit = defineEmits<{ authorized: [authorizations: OwnerAuthorization[]], c
 const api = useApi()
 const reason = ref<string | null>(null)
 const pin = ref('')
-const message = ref('')
-const isError = ref(false)
-const { busy, error, run } = useAction()
+const { busy, run } = useAction()
 
 watch(open, (value) => {
   if (value) {
     reason.value = props.presetReason
     pin.value = ''
-    message.value = ''
-    isError.value = false
   }
 })
 
@@ -39,7 +35,7 @@ const reasonOptions = computed(() => props.reasons.map(label => ({ value: label,
 const isPhone = useMediaQuery('(max-width: 639px)')
 const pad = useTemplateRef<HTMLElement>('pad')
 const ready = computed(() => reason.value !== null && !busy.value)
-const prompt = computed(() => message.value || (reason.value ? 'Owner enters PIN' : 'Pick a reason first'))
+const prompt = computed(() => reason.value ? 'Owner enters PIN' : 'Pick a reason first')
 const keys: KeypadKey[] = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '⌫']
 
 async function press(key: KeypadKey) {
@@ -47,8 +43,6 @@ async function press(key: KeypadKey) {
     return
   }
   pin.value = pressKey(pin.value, key, { maxLength: 4, allowDecimal: false })
-  message.value = ''
-  isError.value = false
 
   if (pin.value.length === 4) {
     await submit()
@@ -74,9 +68,7 @@ async function submit() {
   if (granted) {
     emit('authorized', granted)
     open.value = false
-  } else if (error.value) {
-    message.value = error.value.message
-    isError.value = true
+  } else {
     pin.value = ''
   }
 }
@@ -153,8 +145,7 @@ function cancel() {
             />
           </div>
           <p
-            class="min-h-5 text-center text-sm sm:min-h-10"
-            :class="isError ? 'font-semibold text-error' : 'text-muted'"
+            class="min-h-5 text-center text-sm text-muted sm:min-h-10"
             role="status"
           >
             {{ prompt }}

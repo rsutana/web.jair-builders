@@ -75,7 +75,8 @@ const columns: TableColumn<Product>[] = [
   { accessorKey: 'average_cost', header: () => h('span', { class: 'block text-right' }, 'Cost'), meta: hideBelow.md },
   { accessorKey: 'price', header: () => h('span', { class: 'block text-right' }, 'Price') },
   { accessorKey: 'margin_pct', header: () => h('span', { class: 'block text-right' }, 'Margin'), meta: hideBelow.xl },
-  { accessorKey: 'stock_status', header: 'Status', meta: hideBelow.md }
+  { accessorKey: 'stock_status', header: 'Status', meta: hideBelow.md },
+  openColumn()
 ]
 
 function open(_event: Event, row: TableRow<Product>) {

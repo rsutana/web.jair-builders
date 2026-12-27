@@ -11,7 +11,7 @@ const debouncedSearch = refDebounced(search, 250)
 const ledgerPage = ref(1)
 const adjusting = ref<Product | null>(null)
 const pendingDamaged = ref<{ product: Product, action: 'restore' | 'write-off' } | null>(null)
-const { busy, run } = useAction({ toastErrors: true })
+const { busy, run } = useAction()
 const adjustOpen = useOpenWhile(adjusting)
 const confirmOpen = useOpenWhile(pendingDamaged)
 

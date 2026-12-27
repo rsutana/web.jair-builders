@@ -8,7 +8,7 @@ import type { Brand } from '~/types/api'
  */
 type Row = { key: string, group: BrandGroup, brand?: Brand }
 
-const { categories, brands, reloadCategories, reloadBrands } = useCatalog()
+const { categories, categoryItems, brands, reloadCategories, reloadBrands } = useCatalog()
 const search = ref('')
 const filter = ref<BrandCategoryFilter>('all')
 const descending = ref(false)
@@ -25,7 +25,6 @@ const { form, editing, removing, editorOpen, removeOpen, loading, saving, deleti
 // Always fetched: the product counts change while the app is open.
 onMounted(refresh)
 
-const categoryItems = computed(() => categories.value.map(({ id, name, icon }) => ({ value: id, label: name, icon: icon ?? DEFAULT_CATEGORY_ICON })))
 const filterItems = computed(() => [
   { value: 'all' as BrandCategoryFilter, label: 'All categories', icon: 'i-lucide-tags' },
   ...categoryItems.value.map(item => ({ ...item, value: item.value as BrandCategoryFilter })),
@@ -228,12 +227,6 @@ function alsoIn({ brand, group }: Row): string {
               </UCheckbox>
             </div>
           </UiField>
-          <UAlert
-            v-if="error && !Object.keys(error.errors).length"
-            color="error"
-            variant="soft"
-            :title="error.message"
-          />
           <div class="flex justify-end gap-2">
             <UButton
               label="Cancel"

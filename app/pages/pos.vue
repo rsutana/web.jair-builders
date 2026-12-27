@@ -5,7 +5,7 @@ definePageMeta({ layout: false, permission: 'use-pos' })
 
 const api = useApi()
 const toast = useToast()
-const { run } = useAction({ toastErrors: true })
+const { run } = useAction()
 const auth = useAuthStore()
 const pos = usePosStore()
 const { load: loadSettings } = useStoreSettings()

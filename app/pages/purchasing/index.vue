@@ -6,7 +6,7 @@ definePageMeta({ permission: 'manage-purchasing' })
 const api = useApi()
 const toast = useToast()
 const creating = ref(false)
-const { run } = useAction({ toastErrors: true })
+const { run } = useAction()
 
 const { data, status, refresh } = await useAsyncData('purchase-orders', () => api.get<Paginated<PurchaseOrder>>('/purchase-orders'))
 

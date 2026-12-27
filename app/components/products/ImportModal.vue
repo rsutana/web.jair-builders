@@ -5,15 +5,15 @@ const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ imported: [] }>()
 
 const api = useApi()
+const toast = useToast()
 const file = ref<File | null>(null)
 const result = ref<ImportResult | null>(null)
-const { busy: loading, error, run } = useAction()
+const { busy: loading, run } = useAction()
 
 watch(open, (value) => {
   if (value) {
     file.value = null
     result.value = null
-    error.value = null
   }
 })
 
@@ -25,10 +25,19 @@ async function upload() {
   body.append('file', file.value)
   const imported = await run(() => api.post<ImportResult>('/products/import', body))
   if (imported) {
-    result.value = imported
-    if (imported.imported) {
+    const { imported: added, skipped, errors } = imported
+    toast.add({
+      title: `${added} imported`,
+      description: `${skipped.length} skipped as duplicates · ${errors.length} with errors`,
+      color: errors.length ? 'warning' : 'success',
+      icon: errors.length ? 'i-lucide-triangle-alert' : 'i-lucide-check'
+    })
+    if (added) {
       emit('imported')
     }
+    // Skipped and refused rows stay listed until the user is done with them.
+    result.value = imported
+    open.value = skipped.length > 0 || errors.length > 0
   }
 }
 </script>
@@ -57,22 +66,16 @@ async function upload() {
           description="Columns: sku, name, category, brand, unit, price, cost, min_price, reorder_level, max_stock, barcode, is_decimal_qty, opening_qty"
           class="min-h-40 w-full"
         />
-        <UAlert
-          v-if="error"
-          color="error"
-          variant="soft"
-          :title="error.field('file') ?? error.message"
-        />
         <div
           v-if="result"
           class="flex flex-col gap-2"
         >
-          <UAlert
-            :color="result.errors.length ? 'warning' : 'success'"
-            variant="soft"
-            :title="`${result.imported} imported · ${result.skipped.length} skipped as duplicates · ${result.errors.length} with errors`"
-            :description="result.skipped.length ? `Skipped: ${result.skipped.join(', ')}` : undefined"
-          />
+          <p
+            v-if="result.skipped.length"
+            class="text-sm text-muted"
+          >
+            Skipped, SKU already exists: {{ result.skipped.join(', ') }}
+          </p>
           <ul
             v-if="result.errors.length"
             class="max-h-48 overflow-y-auto rounded-xl bg-sand p-3 text-sm"

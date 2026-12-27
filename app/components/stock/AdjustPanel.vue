@@ -12,7 +12,7 @@ const sign = ref<1 | -1>(-1)
 const reason = ref<AdjustmentReason | null>(null)
 const note = ref('')
 const confirming = ref(false)
-const { busy: posting, error, run } = useAction()
+const { busy: posting, run } = useAction()
 
 const { tiles } = useLookups()
 const reasons = computed(() => tiles('adjustment-reasons'))
@@ -149,13 +149,6 @@ async function post() {
         placeholder="Where, who counted, supplier claim no."
       />
     </UFormField>
-
-    <UAlert
-      v-if="error"
-      color="error"
-      variant="soft"
-      :title="error.field('qty') ?? error.message"
-    />
 
     <UAlert
       v-if="confirming && canPost"

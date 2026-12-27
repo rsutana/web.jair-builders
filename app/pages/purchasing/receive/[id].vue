@@ -31,7 +31,7 @@ const freight = ref('0')
 const lines = ref<CountLine[]>([])
 const preview = ref<ReceiptPreview | null>(null)
 const receipt = ref<GoodsReceipt | null>(null)
-const { busy, error, run } = useAction()
+const { busy, run } = useAction()
 const { term: productSearch, results: productResults, clear: clearSearch } = useProductSearch()
 
 onMounted(async () => {
@@ -94,7 +94,6 @@ function payload(isPreview: boolean) {
 const endpoint = computed(() => isDirect ? '/goods-receipts' : `/purchase-orders/${route.params.id}/receipts`)
 
 async function toReview() {
-  error.value = null
   if (!dr.value.trim()) {
     toast.add({ title: 'Enter the delivery receipt number first.', color: 'warning' })
 
@@ -146,14 +145,6 @@ const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, 
       color="secondary"
       class="max-w-2xl"
       :ui="{ title: 'max-sm:px-2 max-sm:text-xs max-sm:text-balance' }"
-    />
-
-    <UAlert
-      v-if="error"
-      color="error"
-      variant="soft"
-      icon="i-lucide-circle-alert"
-      :title="error.field('delivery_receipt_no') ?? error.message"
     />
 
     <template v-if="step === 'count'">

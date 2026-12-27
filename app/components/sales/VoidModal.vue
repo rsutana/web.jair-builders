@@ -9,12 +9,11 @@ const api = useApi()
 const auth = useAuthStore()
 const reason = ref<string | null>(null)
 const pinOpen = ref(false)
-const { busy, error, run } = useAction()
+const { busy, run } = useAction()
 
 watch(open, (value) => {
   if (value) {
     reason.value = null
-    error.value = null
   }
 })
 
@@ -71,12 +70,6 @@ async function post(granted: OwnerAuthorization[]) {
         <p class="text-sm text-muted">
           {{ auth.canApprove ? 'Logged with your name and the reason.' : 'Clerks can void same-day sales only, with the Owner PIN.' }}
         </p>
-        <UAlert
-          v-if="error"
-          color="error"
-          variant="soft"
-          :title="error.message"
-        />
       </div>
     </template>
     <template #footer>

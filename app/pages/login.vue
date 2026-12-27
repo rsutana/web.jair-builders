@@ -70,14 +70,6 @@ async function submit() {
       </div>
     </UFormField>
 
-    <UAlert
-      v-if="error && !error.field('password')"
-      role="alert"
-      color="error"
-      variant="soft"
-      :title="error.field('login') ?? error.message"
-    />
-
     <UCheckbox
       v-model="form.remember"
       label="Keep me signed in on this device"

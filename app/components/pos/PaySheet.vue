@@ -11,7 +11,7 @@ const method = ref<PaymentMethod>('cash')
 const received = ref('')
 const reference = ref('')
 const idempotencyKey = ref('')
-const { busy: posting, error, run } = useAction()
+const { busy: posting, run } = useAction()
 
 const total = computed(() => pos.quote?.total ?? 0)
 const customer = computed(() => pos.customer)
@@ -24,14 +24,12 @@ watch(open, (value) => {
     method.value = posMethods.value.find(row => row.behavior === 'cash')?.code ?? posMethods.value[0]?.code ?? 'cash'
     received.value = ''
     reference.value = ''
-    error.value = null
     idempotencyKey.value = crypto.randomUUID()
   }
 })
 watch(method, () => {
   received.value = ''
   reference.value = ''
-  error.value = null
 })
 
 const methods = computed(() => posMethods.value.map((row) => {
@@ -208,14 +206,6 @@ async function complete() {
               </dd>
             </div>
           </dl>
-
-          <UAlert
-            v-if="error"
-            color="error"
-            variant="soft"
-            icon="i-lucide-circle-alert"
-            :title="error.message"
-          />
         </div>
 
         <UiTouchKeypad

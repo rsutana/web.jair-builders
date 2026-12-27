@@ -14,9 +14,8 @@ const methods = computed(() => tiles('refund-methods', row => row.behavior !== '
 const method = ref<RefundMethod>(options('refund-methods', row => row.behavior === (isChargeSale.value ? 'credit' : 'cash'))[0]?.code ?? 'cash')
 const preview = ref<ReturnPreview | null>(null)
 const pinOpen = ref(false)
-const check = useAction()
-const { busy: posting, error: postError, run } = useAction()
-const error = computed(() => postError.value ?? check.error.value)
+const { error: checkError, run: runCheck } = useAction()
+const { busy: posting, run } = useAction()
 
 const returnable = computed(() => (props.sale.lines ?? []).filter(line => line.qty_returnable > 0))
 for (const line of returnable.value) {
@@ -44,20 +43,20 @@ function step(lineId: number, field: 'good' | 'damaged', delta: number, max: num
 }
 
 watchDebounced([lines, reason], async () => {
-  postError.value = null
-  check.error.value = null
+  checkError.value = null
   if (!lines.value.length || !reason.value) {
     preview.value = null
 
     return
   }
-  preview.value = await check.run(() => api.post<ReturnPreview>(`/sales/${props.sale.id}/returns`, { reason: reason.value, refund_method: method.value, lines: lines.value, preview: true })) ?? null
+  preview.value = await runCheck(() => api.post<ReturnPreview>(`/sales/${props.sale.id}/returns`, { reason: reason.value, refund_method: method.value, lines: lines.value, preview: true })) ?? null
 }, { debounce: 250, deep: true })
 
 const canRefund = computed(() => !!preview.value && !!reason.value && count.value > 0)
 const label = computed(() => {
   if (!count.value) return 'Pick items to return'
   if (!reason.value) return 'Pick a reason'
+  if (checkError.value) return 'Can’t refund these items'
   if (!preview.value) return 'Checking…'
 
   return preview.value.needs_pin ? 'Refund · needs Owner PIN' : `Refund ${peso(preview.value.refund_total)}`
@@ -152,12 +151,6 @@ async function post(granted: OwnerAuthorization[]) {
         />
       </div>
     </div>
-    <UAlert
-      v-if="error"
-      color="error"
-      variant="soft"
-      :title="error.message"
-    />
     <div class="flex items-center gap-3 rounded-2xl bg-sand p-4 max-sm:flex-wrap">
       <div class="flex flex-1 flex-col max-sm:basis-full">
         <span class="text-sm text-muted">{{ count }} item(s) to return</span>

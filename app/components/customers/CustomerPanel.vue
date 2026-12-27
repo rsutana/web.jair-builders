@@ -242,12 +242,6 @@ async function saveLimit() {
           </li>
         </ul>
       </div>
-      <UAlert
-        v-if="error"
-        color="error"
-        variant="soft"
-        :title="error.message"
-      />
       <div class="flex justify-end gap-2">
         <UButton
           label="Back"

@@ -14,8 +14,8 @@ const lookupsApi = useLookups()
 const { lookups, options: lookupOptions } = lookupsApi
 const { data: roles, refresh: refreshRoles } = await useAsyncData('roles', () => api.get<Role[]>('/roles'))
 const draft = ref<Draft | null>(null)
-const { busy: saving, run: runSave } = useAction({ toastErrors: true })
-const { run } = useAction({ toastErrors: true })
+const { busy: saving, run: runSave } = useAction()
+const { run } = useAction()
 
 const { data: users, refresh: refreshUsers } = await useAsyncData('users', () => api.get<User[]>('/users'))
 const { data: numbering } = await useAsyncData('numbering', () => api.get<{ type: string, label: string, next: string }[]>('/settings/numbering'))
@@ -262,7 +262,7 @@ async function startExport() {
 
         <template v-else-if="tab === 'lists' && lookups">
           <p class="text-muted">
-            Rename entries, change their order, add your own where a list allows it, or turn entries off. Entries marked “system” are used by the app: their code and behavior stay fixed.
+            Drag an entry by its handle to change the order; it is saved right away. Rename entries, add your own where a list allows it, or turn entries off. Entries marked “system” are used by the app: their code and behavior stay fixed.
           </p>
           <AdminListEditor
             v-for="item in editableLists"
@@ -547,12 +547,6 @@ async function startExport() {
               class="w-full"
             />
           </UiField>
-          <UAlert
-            v-if="userError && !Object.keys(userError.errors).length"
-            color="error"
-            variant="soft"
-            :title="userError.message"
-          />
           <div class="flex justify-end gap-2">
             <UButton
               label="Cancel"

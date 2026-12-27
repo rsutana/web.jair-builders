@@ -145,12 +145,6 @@ const preview = computed(() => [{ value: 'preview', label: form.name.trim() || '
               inert
             />
           </div>
-          <UAlert
-            v-if="error && !Object.keys(error.errors).length"
-            color="error"
-            variant="soft"
-            :title="error.message"
-          />
           <div class="flex justify-end gap-2">
             <UButton
               label="Cancel"

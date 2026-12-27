@@ -7,6 +7,9 @@ export function useCatalog() {
   const brands = useState<Brand[]>('catalog-brands', () => [])
   const suppliers = useState<Supplier[]>('catalog-suppliers', () => [])
 
+  /** Categories with their icon, for pickers. */
+  const categoryItems = computed(() => categories.value.map(({ id, name, icon }) => ({ value: id, label: name, icon: icon ?? DEFAULT_CATEGORY_ICON })))
+
   /** After a category was added, changed or deleted. */
   async function reloadCategories(): Promise<void> {
     categories.value = await api.get<Category[]>('/categories')
@@ -29,5 +32,5 @@ export function useCatalog() {
     }
   }
 
-  return { categories, brands, suppliers, load, reloadCategories, reloadBrands }
+  return { categories, categoryItems, brands, suppliers, load, reloadCategories, reloadBrands }
 }

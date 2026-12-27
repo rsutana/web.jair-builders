@@ -1,3 +1,5 @@
+import type { TableColumn } from '@nuxt/ui'
+import { UIcon } from '#components'
 /**
  * Column `meta` for `UTable`: drops a secondary column on narrow screens, so tables fit without
  * sideways scrolling. Repeat what matters under the main cell (`md:hidden` / `xl:hidden` line).
@@ -10,3 +12,20 @@ export const hideBelow = {
 
 /** `meta` for the main column: takes the free width on phones, so names wrap less. */
 export const mainColumn = { class: { th: 'max-md:w-full', td: '' } }
+
+/**
+ * Last column of a table whose rows open something (`@select`): an arrow that says so on touch screens
+ * too, where there is no cursor or hover. Leave it out of tables whose rows do nothing.
+ */
+export function openColumn<T>(): TableColumn<T> {
+  return {
+    id: 'open',
+    header: () => h('span', { class: 'sr-only' }, 'Open'),
+    cell: () => h(UIcon, {
+      'name': 'i-lucide-chevron-right',
+      'class': 'block size-5 text-dimmed transition-[color,translate] group-hover/row:text-secondary-500 motion-safe:group-hover/row:translate-x-0.5',
+      'aria-hidden': 'true'
+    }),
+    meta: { class: { th: 'w-px ps-0!', td: 'w-px ps-0!' } }
+  }
+}

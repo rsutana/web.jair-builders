@@ -5,11 +5,12 @@ import { toApiError } from '~/utils/api-error'
  * Busy flag + last error for one async button action, so screens never hand-roll
  * `busy = true; try … catch … finally busy = false`.
  *
- * `run()` resolves to the action's result, or `undefined` when it failed; check
- * `error.value` afterwards for extra failure handling. With `toastErrors` the
- * message is shown as an error toast instead of being kept in `error`.
+ * `run()` resolves to the action's result, or `undefined` when it failed. The failure is shown as a
+ * toast, so screens add no message of their own; `error` stays for marking fields and extra handling.
+ * `isSilent` is for a page that can't show anything without the result and says so itself.
  */
-export function useAction(options: { toastErrors?: boolean } = {}) {
+export function useAction(options: { isSilent?: boolean } = {}) {
+  const toast = useToast()
   const busy = ref(false)
   const error = ref<ApiError | null>(null)
 
@@ -20,11 +21,11 @@ export function useAction(options: { toastErrors?: boolean } = {}) {
       return await fn()
     } catch (caught) {
       const apiError = toApiError(caught)
+      error.value = apiError
 
-      if (options.toastErrors) {
-        useToast().add({ title: apiError.message, color: 'error' })
-      } else {
-        error.value = apiError
+      if (!options.isSilent) {
+        // One id: a second failure replaces the first. Longer than a result, as it needs reading.
+        toast.add({ id: 'action-error', title: apiError.message, color: 'error', icon: 'i-lucide-circle-alert', duration: 8000 })
       }
 
       return undefined

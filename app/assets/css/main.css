@@ -88,6 +88,14 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Tailwind leaves buttons with the arrow cursor. In `base`, so `cursor-*` utilities still win. */
+@layer base {
+  button:not(:disabled, [aria-disabled='true']),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+}
+
 .font-display {
   letter-spacing: -0.01em;
 }

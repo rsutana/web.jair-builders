@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '~/utils/api-error'
 
 describe('useAction', () => {
@@ -39,12 +39,26 @@ describe('useAction', () => {
     expect(error.value).toBeNull()
   })
 
-  it('shows the failure as a toast instead of keeping it with toastErrors', async () => {
-    const { error, run } = useAction({ toastErrors: true })
+  it('shows a failure as one toast, the latest message winning', async () => {
+    const { toasts, clear } = useToast()
+    clear()
+    const { run } = useAction()
 
-    const result = await run(() => Promise.reject(new ApiError('Server said no', 409)))
+    await run(() => Promise.reject(new ApiError('First', 409)))
+    await run(() => Promise.reject(new ApiError('Second', 409)))
 
-    expect(result).toBeUndefined()
-    expect(error.value).toBeNull()
+    await vi.waitFor(() => expect(toasts.value.map(toast => toast.title)).toEqual(['Second']))
+  })
+
+  it('shows no toast when silent, and still keeps the error', async () => {
+    const { toasts, clear } = useToast()
+    clear()
+    const { error, run } = useAction({ isSilent: true })
+
+    await run(() => Promise.reject(new ApiError('Server said no', 409)))
+    await nextTick()
+
+    expect(toasts.value).toEqual([])
+    expect(error.value?.message).toBe('Server said no')
   })
 })

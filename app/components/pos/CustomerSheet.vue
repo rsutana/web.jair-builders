@@ -12,7 +12,7 @@ const debounced = refDebounced(search, 250)
 const customers = ref<Customer[]>([])
 const adding = ref(false)
 const form = reactive({ name: '', phone: '', type: 'individual' })
-const { busy: loading, run: runLoad } = useAction({ toastErrors: true })
+const { busy: loading, run: runLoad } = useAction()
 const { error, run } = useAction()
 
 async function load() {

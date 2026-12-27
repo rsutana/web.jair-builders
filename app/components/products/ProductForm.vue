@@ -10,7 +10,7 @@ const emit = defineEmits<{ saved: [product: Product], cancel: [] }>()
 
 const api = useApi()
 const toast = useToast()
-const { categories, brands, suppliers, reloadBrands } = useCatalog()
+const { categories, categoryItems, brands, suppliers, reloadBrands } = useCatalog()
 
 const form = reactive({
   sku: props.product?.sku ?? '',
@@ -29,11 +29,11 @@ const form = reactive({
   opening_qty: undefined as number | undefined
 })
 const { busy: saving, error, run } = useAction()
-const { busy: addingBrand, run: runBrand } = useAction({ toastErrors: true })
+const { busy: addingBrand, run: runBrand } = useAction()
 const brandOpen = ref(false)
 const brandTerm = ref('')
 
-const categoryItems = computed(() => categories.value.map(c => ({ label: c.name, value: c.id })))
+const categoryIcon = computed(() => categoryItems.value.find(item => item.value === form.category_id)?.icon ?? 'i-lucide-tags')
 const brandItems = computed(() => brandPickerItems(brands.value, categories.value.find(c => c.id === form.category_id)))
 const canAddBrand = computed(() => !!brandTerm.value.trim() && !findBrand(brandTerm.value))
 const supplierItems = computed(() => {
@@ -126,8 +126,6 @@ async function save() {
     const barcodeNote = form.barcode ? '' : ` Barcode ${product.barcode} assigned; print a label from the product.`
     toast.add({ title: `${product.sku} created`, description: stockNote + barcodeNote, color: 'success', icon: 'i-lucide-check' })
     emit('saved', product)
-  } else if (error.value) {
-    toast.add({ title: 'Fix the highlighted fields', description: error.value.message, color: 'error', icon: 'i-lucide-circle-alert' })
   }
 }
 </script>
@@ -175,16 +173,20 @@ async function save() {
         :autofocus="!!product"
       />
     </UFormField>
-    <div class="grid grid-cols-2 items-end gap-3">
+    <div class="grid items-end gap-3 sm:grid-cols-[3fr_2fr]">
       <UFormField
         label="Category"
         required
         :error="error?.field('category_id')"
       >
-        <USelect
+        <USelectMenu
           v-model="form.category_id"
           :items="categoryItems"
+          value-key="value"
+          :icon="categoryIcon"
           placeholder="Pick a category"
+          :search-input="{ placeholder: 'Find category' }"
+          :ui="{ content: 'max-h-[min(22rem,var(--reka-combobox-content-available-height,22rem))]' }"
           class="w-full"
         />
       </UFormField>

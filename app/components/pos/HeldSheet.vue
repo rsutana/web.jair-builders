@@ -8,7 +8,7 @@ const emit = defineEmits<{ changed: [] }>()
 const api = useApi()
 const pos = usePosStore()
 const toast = useToast()
-const { busy, run } = useAction({ toastErrors: true })
+const { busy, run } = useAction()
 const busyId = ref<number | null>(null)
 
 async function resume(held: HeldSale) {

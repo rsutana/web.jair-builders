@@ -13,7 +13,7 @@ const roles = ref<Role[]>([])
 const editing = ref<string | 'new' | null>(null)
 const form = reactive({ name: '', description: '', permissions: [] as string[], is_active: true })
 const { busy, error, run } = useAction()
-const { run: runRemove } = useAction({ toastErrors: true })
+const { run: runRemove } = useAction()
 
 async function load() {
   roles.value = await api.get<Role[]>('/roles')
@@ -161,12 +161,6 @@ const isOwnerRole = computed(() => editing.value === 'owner')
               />
             </section>
           </template>
-          <UAlert
-            v-if="error"
-            color="error"
-            variant="soft"
-            :title="error.message"
-          />
           <div class="flex justify-end gap-2">
             <UButton
               label="Cancel"

@@ -46,7 +46,8 @@ const columns: TableColumn<Customer>[] = [
   { accessorKey: 'terms_label', header: 'Terms', meta: hideBelow.md },
   { accessorKey: 'balance', header: () => h('span', { class: 'block text-right' }, 'Balance') },
   { accessorKey: 'available_credit', header: () => h('span', { class: 'block text-right' }, 'Can still charge'), meta: hideBelow.md },
-  { accessorKey: 'status', header: 'Status', meta: hideBelow.md }
+  { accessorKey: 'status', header: 'Status', meta: hideBelow.md },
+  openColumn()
 ]
 
 async function open(_event: Event, row: TableRow<Customer>) {
