@@ -5,9 +5,14 @@ import type { ActionResult, Paginated, Product, ProductListMeta, StockMovement }
 definePageMeta({ permission: 'manage-stock' })
 
 const api = useApi()
+const auth = useAuthStore()
+const route = useRoute()
 const toast = useToast()
+const { categoryItems, brands, suppliers, load: loadCatalog } = useCatalog()
+const { filter, category, brand, supplier, levels, link } = useProductFilters()
 const search = ref('')
 const debouncedSearch = refDebounced(search, 250)
+const page = ref(1)
 const ledgerPage = ref(1)
 const adjusting = ref<Product | null>(null)
 const pendingDamaged = ref<{ product: Product, action: 'restore' | 'write-off' } | null>(null)
@@ -15,23 +20,77 @@ const { busy, run } = useAction()
 const adjustOpen = useOpenWhile(adjusting)
 const confirmOpen = useOpenWhile(pendingDamaged)
 
-const { data: stock, status: stockStatus, refresh: refreshStock } = await useAsyncData('stock-onhand', () => api.get<Paginated<Product> & { meta: ProductListMeta }>('/products', {
+const onHandColumns: TableColumn<Product>[] = [
+  { accessorKey: 'name', header: sortHeader('Product'), enableSorting: true, sortDescFirst: false, meta: mainColumn },
+  // The first press shows the lowest stock: that is what needs attention.
+  { accessorKey: 'qty_on_hand', header: sortHeader('On hand', 'right'), enableSorting: true, sortDescFirst: false },
+  { accessorKey: 'reorder_level', header: sortHeader('Reorder at', 'right'), enableSorting: true, sortDescFirst: true, meta: hideBelow.md },
+  { accessorKey: 'qty_damaged', header: sortHeader('Damaged', 'right'), enableSorting: true, sortDescFirst: true, meta: hideBelow.md },
+  // The API refuses this order to users who can't see costs.
+  auth.can('view-cost')
+    ? { accessorKey: 'stock_value', header: sortHeader('Value at cost', 'right'), enableSorting: true, sortDescFirst: true, meta: hideBelow.md }
+    : { accessorKey: 'stock_value', header: () => h('span', { class: 'block text-right' }, 'Value at cost'), meta: hideBelow.md },
+  { id: 'actions', header: () => h('span', { class: 'sr-only' }, 'Actions') }
+]
+
+/** The order, in the URL as `?sort=&direction=desc`; the server sorts, so it covers every page. */
+const sorting = computed<{ id: string, desc: boolean }[]>({
+  get: () => {
+    const column = onHandColumns.find(column => column.enableSorting && 'accessorKey' in column && column.accessorKey === route.query.sort)
+
+    return column ? [{ id: String(route.query.sort), desc: route.query.direction === 'desc' }] : [{ id: 'name', desc: false }]
+  },
+  set: ([order]) => {
+    navigateTo(link({ sort: order?.id, direction: order?.desc ? 'desc' : undefined }))
+  }
+})
+
+const pickers = computed(() => [
+  { key: 'category', value: category.value, items: categoryItems.value, placeholder: 'All categories', icon: 'i-lucide-tags' },
+  { key: 'brand', value: brand.value, items: brands.value.map(({ id, name }) => ({ value: id, label: name })), placeholder: 'All brands', icon: 'i-lucide-badge-check' },
+  { key: 'supplier', value: supplier.value, items: suppliers.value.map(({ id, name }) => ({ value: id, label: name })), placeholder: 'All suppliers', icon: 'i-lucide-truck' }
+].filter(({ items }) => items.length))
+
+const onHandQuery = computed(() => ({
   search: debouncedSearch.value || undefined,
+  filter: filter.value,
+  category_id: category.value,
+  brand_id: brand.value,
+  supplier_id: supplier.value,
+  sort: sorting.value[0]?.id,
+  direction: sorting.value[0]?.desc ? 'desc' : 'asc',
   is_active: 1,
-  per_page: 200
-}), { watch: [debouncedSearch] })
+  per_page: 50
+}))
+const onHandKey = computed(() => JSON.stringify(onHandQuery.value))
+
+watch(onHandKey, () => {
+  page.value = 1
+})
+
+// Before the list: ids in the URL are checked against the catalog.
+await loadCatalog()
+
+const { data: stock, status: stockStatus, refresh: refreshStock } = await useAsyncData('stock-onhand', () => api.get<Paginated<Product> & { meta: ProductListMeta }>('/products', { ...onHandQuery.value, page: page.value }), { watch: [onHandKey, page] })
+
+// An adjustment can take the last product off the last page of a filtered list.
+watch(stock, (list) => {
+  if (list && page.value > list.meta.last_page) {
+    page.value = list.meta.last_page
+  }
+})
+
+const { data: damaged, refresh: refreshDamaged } = await useAsyncData('stock-damaged', () => api.get<Paginated<Product>>('/products', { filter: 'damaged', per_page: 200 }))
 
 const { sections, tab } = useTabSections(() => [
   { label: 'Stock levels', items: [
     { value: 'onhand', label: 'Stock on hand', icon: 'i-lucide-package' },
-    { value: 'damaged', label: 'Damaged', icon: 'i-lucide-package-x', count: stock.value?.meta.counts.damaged ?? 0 }
+    { value: 'damaged', label: 'Damaged', icon: 'i-lucide-package-x', count: damaged.value?.meta.total ?? 0 }
   ] },
   { label: 'History', items: [
     { value: 'ledger', label: 'Movements', icon: 'i-lucide-history' }
   ] }
 ])
-
-const { data: damaged, refresh: refreshDamaged } = await useAsyncData('stock-damaged', () => api.get<Paginated<Product>>('/products', { filter: 'damaged', per_page: 200 }))
 
 const { data: ledger, status: ledgerStatus, refresh: refreshLedger } = await useAsyncData('stock-ledger', () => api.get<Paginated<StockMovement>>('/stock/movements', {
   search: debouncedSearch.value || undefined,
@@ -45,15 +104,6 @@ watch(tab, (value) => {
   }
 })
 
-const onHandColumns: TableColumn<Product>[] = [
-  { accessorKey: 'name', header: 'Product', meta: mainColumn },
-  { accessorKey: 'qty_on_hand', header: () => h('span', { class: 'block text-right' }, 'On hand') },
-  { accessorKey: 'reorder_level', header: () => h('span', { class: 'block text-right' }, 'Reorder at'), meta: hideBelow.md },
-  { accessorKey: 'qty_damaged', header: () => h('span', { class: 'block text-right' }, 'Damaged'), meta: hideBelow.md },
-  { accessorKey: 'stock_value', header: () => h('span', { class: 'block text-right' }, 'Value at cost'), meta: hideBelow.md },
-  { id: 'actions', header: () => h('span', { class: 'sr-only' }, 'Actions') }
-]
-
 const ledgerColumns: TableColumn<StockMovement>[] = [
   { accessorKey: 'created_at', header: 'When', meta: hideBelow.md },
   { accessorKey: 'reference_number', header: 'Document', meta: hideBelow['2xl'] },
@@ -65,12 +115,13 @@ const ledgerColumns: TableColumn<StockMovement>[] = [
 ]
 
 function onHandClass(product: Product): string {
-  return product.qty_on_hand <= 0 ? 'text-error' : product.qty_on_hand < product.reorder_level ? 'text-warning' : ''
+  return product.stock_status === 'out' ? 'text-error' : product.stock_status === 'low' ? 'text-warning' : ''
 }
 
 function onPosted() {
   adjusting.value = null
   refreshStock()
+  refreshDamaged()
   if (tab.value === 'ledger') {
     refreshLedger()
   }
@@ -112,20 +163,58 @@ async function confirmDamaged() {
       />
 
       <div class="flex min-w-0 flex-col gap-4">
-        <UInput
-          v-if="tab !== 'damaged'"
-          v-model="search"
-          icon="i-lucide-search"
-          :placeholder="tab === 'ledger' ? 'Search product or document no.' : 'Search name or SKU'"
-          class="w-full sm:max-w-sm"
-          aria-label="Search stock"
-        />
-
-        <div
+        <UiChipGroup
           v-if="tab === 'onhand'"
+          :model-value="filter"
+          :options="levels(stock?.meta.counts)"
+          label="Filter by stock level"
+          scroll
+          @update:model-value="value => navigateTo(link({ filter: value }))"
+        />
+        <div
+          v-if="tab !== 'damaged'"
+          class="flex flex-col gap-3 sm:flex-row sm:flex-wrap"
+        >
+          <UInput
+            v-model="search"
+            icon="i-lucide-search"
+            :placeholder="tab === 'ledger' ? 'Search product or document no.' : 'Search name or SKU'"
+            class="w-full sm:max-w-sm sm:min-w-52 sm:flex-1"
+            aria-label="Search stock"
+          />
+          <template v-if="tab === 'onhand'">
+            <USelectMenu
+              v-for="picker in pickers"
+              :key="picker.key"
+              :model-value="picker.value"
+              :items="picker.items"
+              value-key="value"
+              :icon="picker.icon"
+              :placeholder="picker.placeholder"
+              :search-input="{ placeholder: `Find ${picker.key}` }"
+              clear
+              class="w-full sm:w-auto sm:min-w-40 sm:flex-1"
+              :aria-label="`Filter by ${picker.key}`"
+              @update:model-value="id => navigateTo(link({ [picker.key]: id }))"
+            />
+          </template>
+        </div>
+
+        <!-- Replaces the table: inside it the box would sit in another box. -->
+        <UEmpty
+          v-if="tab === 'onhand' && stock && !stock.data.length"
+          icon="i-lucide-package-search"
+          title="No products match"
+          description="Try another search or filter."
+          :loading="stockStatus === 'pending'"
+        />
+        <div
+          v-else-if="tab === 'onhand'"
           class="overflow-hidden rounded-2xl bg-default ring ring-line"
         >
           <UTable
+            v-model:sorting="sorting"
+            :sorting-options="{ manualSorting: true, enableSortingRemoval: false, enableMultiSort: false }"
             :data="stock?.data ?? []"
             :columns="onHandColumns"
             :loading="stockStatus === 'pending'"
@@ -142,6 +231,10 @@ async function confirmDamaged() {
                 class="block text-right font-bold"
                 :class="onHandClass(row.original)"
               >{{ qty(row.original.qty_on_hand, row.original.unit) }}</span>
+              <span
+                v-if="row.original.qty_reserved"
+                class="block text-right text-sm text-muted"
+              >{{ qty(row.original.qty_available, row.original.unit) }} available</span>
             </template>
             <template #reorder_level-cell="{ row }">
               <span class="block text-right">{{ qty(row.original.reorder_level, row.original.unit) }}</span>
@@ -168,8 +261,18 @@ async function confirmDamaged() {
             </template>
           </UTable>
         </div>
+        <div
+          v-if="tab === 'onhand' && (stock?.meta.last_page ?? 1) > 1"
+          class="flex justify-end"
+        >
+          <UPagination
+            v-model:page="page"
+            :total="stock?.meta.total ?? 0"
+            :items-per-page="stock?.meta.per_page ?? 50"
+          />
+        </div>
 
-        <template v-else-if="tab === 'ledger'">
+        <template v-if="tab === 'ledger'">
           <div class="overflow-hidden rounded-2xl bg-default ring ring-line">
             <UTable
               :data="ledger?.data ?? []"
@@ -242,7 +345,7 @@ async function confirmDamaged() {
         </template>
 
         <div
-          v-else
+          v-if="tab === 'damaged'"
           class="flex flex-col gap-3"
         >
           <UEmpty

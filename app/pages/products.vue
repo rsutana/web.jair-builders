@@ -6,8 +6,8 @@ import type { Paginated, Product, ProductListMeta } from '~/types/api'
 definePageMeta({ permission: 'manage-products' })
 
 const api = useApi()
-const route = useRoute()
 const { categories, brands, load: loadCatalog } = useCatalog()
+const { filter, category, brand, levels, link } = useProductFilters()
 const search = ref('')
 const debouncedSearch = refDebounced(search, 250)
 const page = ref(1)
@@ -15,10 +15,6 @@ const selected = ref<Product | null>(null)
 const panel = ref<'detail' | 'add' | 'edit' | null>(null)
 const importOpen = ref(false)
 
-// The filters live in the URL (?filter=&category=&brand=) so refresh, back and bookmarks work; an unknown value means all.
-const filter = computed(() => ['low', 'out', 'nocost'].find(value => value === route.query.filter) ?? 'all')
-const category = computed(() => categories.value.find(({ id }) => String(id) === route.query.category)?.id)
-const brand = computed(() => brands.value.find(({ id }) => String(id) === route.query.brand)?.id)
 const brandItems = computed(() => brands.value.map(({ id, name }) => ({ value: id, label: name })))
 
 watch([debouncedSearch, filter, category, brand], () => {
@@ -37,24 +33,12 @@ const { data, status, refresh } = await useAsyncData('products', () => api.get<P
   per_page: 50
 }), { watch: [debouncedSearch, filter, category, brand, page] })
 
-const counts = computed(() => data.value?.meta.counts)
-
-/** The current filters with some changed; `undefined` drops one. */
-function filterLink(change: { filter?: string, category?: number, brand?: number }) {
-  return { path: '/products', query: { filter: filter.value === 'all' ? undefined : filter.value, category: category.value, brand: brand.value, ...change } }
-}
-
 /** Choices that work together, also with the brand: each link changes its own and keeps the others. */
 const groups = computed<SideNavGroup[]>(() => [
   {
     label: 'Products',
     active: filter.value,
-    items: [
-      { value: 'all', label: 'All products', icon: 'i-lucide-package', count: counts.value?.all },
-      { value: 'low', label: 'Low stock', icon: 'i-lucide-triangle-alert', count: counts.value?.low },
-      { value: 'out', label: 'Out of stock', icon: 'i-lucide-circle-x', count: counts.value?.out },
-      { value: 'nocost', label: 'No cost yet', icon: 'i-lucide-circle-dollar-sign', count: counts.value?.nocost }
-    ].map(item => ({ ...item, to: filterLink({ filter: item.value === 'all' ? undefined : item.value }) }))
+    items: levels(data.value?.meta.counts).map(level => ({ ...level, to: link({ filter: level.value }) }))
   },
   {
     label: 'Category',
@@ -63,7 +47,7 @@ const groups = computed<SideNavGroup[]>(() => [
       value: String(id ?? 'all'),
       label: name,
       icon: icon ?? DEFAULT_CATEGORY_ICON,
-      to: filterLink({ category: id })
+      to: link({ category: id })
     }))
   }
 ])
@@ -164,7 +148,7 @@ function availableClass(product: Product): string {
             clear
             class="w-full sm:w-56"
             aria-label="Filter by brand"
-            @update:model-value="id => navigateTo(filterLink({ brand: id ?? undefined }))"
+            @update:model-value="id => navigateTo(link({ brand: id }))"
           />
         </div>
 

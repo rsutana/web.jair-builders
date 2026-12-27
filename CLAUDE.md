@@ -36,7 +36,7 @@ Design source and phases: see `../CLAUDE.md`. Load the `nuxt-ui` skill before UI
 Every screen works from 360px wide; the counter (1366×768) is the main layout, so add `max-*:` rules instead of changing it.
 
 - Nothing scrolls sideways except report tables (first column stays put) and filter pills (`UiChipGroup scroll`, one row below lg). Grid columns that hold a scroller need `minmax(0,1fr)`.
-- Tables: secondary columns get `meta: hideBelow.md | .xl | ['2xl']`, the main one `meta: mainColumn` (`app/utils/table.ts`); repeat what matters under the main cell (`md:hidden`). Rows that open something: `@select` (pointer, hover, press and focus styles come from `app.config.ts`) plus `openColumn()` as the last column, an arrow for touch screens. Rows that do nothing get neither.
+- Tables: secondary columns get `meta: hideBelow.md | .xl | ['2xl']`, the main one `meta: mainColumn` (`app/utils/table.ts`); repeat what matters under the main cell (`md:hidden`). Rows that open something: `@select` (pointer, hover, press and focus styles come from `app.config.ts`) plus `openColumn()` as the last column, an arrow for touch screens. Rows that do nothing get neither. Sortable headers: `sortHeader(label, 'right')` with `enableSorting: true` and `sortDescFirst`; paginated lists sort on the server (`v-model:sorting` + `manualSorting`, order in the URL, see `/stock`).
 - `AppPagePanel` moves `#actions` to its own row below 768px. Cards with their own overflow never shrink below xl.
 - `/pos` shows products or cart below md, `/sales` list or receipt below lg, each with a back button.
 - Choice tiles go one per row on phones; `compact` keeps the columns and drops the descriptions (pay sheet, Owner PIN).
@@ -70,6 +70,7 @@ Logic used by 2+ pages/components lives here; pages and components keep only wir
 | `usePrintableSale()` | print pages: load sale + business details, then `window.print()` |
 | `useSectionScroll(root, ids, target)` | long page with a `UiSideNav` sub-menu: scrolls the panel body to the section in the URL (`/admin?tab=lists&list=units`; never `#hash` or `scrollIntoView`, they shift the app shell) → `{ current, jump }`, `current` follows the user's scrolling |
 | `useTabSections(groups)` | page sections for `UiSideNav`, open one kept in `?tab=` → `{ sections, tab }`; unknown tab opens the first |
+| `useProductFilters()` | product list filters kept in the URL (Products, Stock on hand) → `{ filter, category, brand, supplier, levels(counts), link(change) }`; unknown values mean all, `link()` keeps the rest of the query. Load `useCatalog()` before fetching the list |
 | `useLookups()` | option lists (`options`, `label`, `find`, `rows`) |
 | `useCatalog()` | categories, brands + suppliers, cached per session; `categoryItems` (with icons) for every category picker; `reloadCategories()` / `reloadBrands()` after one changes |
 | `useStoreSettings()` | `GET /store` (business details, counter rules), cached |
@@ -79,7 +80,7 @@ List searches use VueUse `refDebounced(search, 250)` directly (no wrapper).
 
 ## Screens
 
-`/login`, `/forgot-password`, `/reset-password`, `/account/password` (auth layout) · `/pos`, `/sales` (counter layout) · `/dashboard`, `/products?filter=low|out|nocost&category=<id>&brand=<id>`, `/stock?tab=onhand|damaged|ledger`, `/purchasing`, `/purchasing/receive/:id|direct`, `/customers`, `/reports/:report`, `/admin?tab=users|roles|rules|business|categories|brands|lists|backups` (`&list=units` etc. scrolls to one list) (back office) · `/print/receipt/:id`, `/print/invoice/:id`, `/print/statement/:id`, `/print/label/:id`.
+`/login`, `/forgot-password`, `/reset-password`, `/account/password` (auth layout) · `/pos`, `/sales` (counter layout) · `/dashboard`, `/products?filter=low|out|nocost&category=<id>&brand=<id>`, `/stock?tab=onhand|damaged|ledger` (Stock on hand also takes `&filter=&category=&brand=&supplier=&sort=&direction=desc`), `/purchasing`, `/purchasing/receive/:id|direct`, `/customers`, `/reports/:report`, `/admin?tab=users|roles|rules|business|categories|brands|lists|backups` (`&list=units` etc. scrolls to one list) (back office) · `/print/receipt/:id`, `/print/invoice/:id`, `/print/statement/:id`, `/print/label/:id`.
 Reports render generically from the API's `columns[].type` via `utils/report-format.ts` `formatCell()`; KPI icons come from the API (`kpis[].icon`). Sidebar badges come from `GET /nav-counts` (`useNavBadges()`).
 
 ## Conventions
