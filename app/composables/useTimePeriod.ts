@@ -2,11 +2,11 @@ import type { DayRange } from '~/utils/format'
 
 export type TimePeriodName = 'last_7_days' | 'pay_period' | 'this_month' | 'last_month' | 'custom'
 
-const PERIODS: { value: TimePeriodName, label: string, icon: string }[] = [
-  { value: 'last_7_days', label: 'Last 7 days', icon: 'i-lucide-calendar-range' },
-  { value: 'pay_period', label: 'Pay period', icon: 'i-lucide-wallet' },
-  { value: 'this_month', label: 'This month', icon: 'i-lucide-calendar-days' },
-  { value: 'last_month', label: 'Last month', icon: 'i-lucide-history' }
+const PERIODS: { value: TimePeriodName, label: string }[] = [
+  { value: 'last_7_days', label: 'Last 7 days' },
+  { value: 'pay_period', label: 'Pay period' },
+  { value: 'this_month', label: 'This month' },
+  { value: 'last_month', label: 'Last month' }
 ]
 
 /**
@@ -30,6 +30,12 @@ export function useTimePeriod() {
     return { period: PERIODS.find(({ value }) => value === route.query.period)?.value ?? 'last_7_days' }
   })
   const period = computed(() => query.value.period)
+  /** The picked days, only while they are the period. */
+  const customRange = computed<DayRange | undefined>(() => {
+    const { from, to } = query.value
+
+    return from && to ? { from, to } : undefined
+  })
 
   function go(change: Record<string, string | undefined>) {
     const { period: _period, from: _from, to: _to, ...rest } = route.query
@@ -46,5 +52,5 @@ export function useTimePeriod() {
     return range ? go({ period: 'custom', ...range }) : pick(undefined)
   }
 
-  return { periods: PERIODS, period, query, pick, pickRange }
+  return { periods: PERIODS, period, customRange, query, pick, pickRange }
 }

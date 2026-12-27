@@ -21,6 +21,14 @@ describe('useTimePeriod', () => {
     expect(useTimePeriod().query.value).toEqual(expected)
   })
 
+  it('has a custom range only while one is picked', () => {
+    route.query = { period: 'custom', from: '2026-12-01', to: '2026-12-05' }
+    expect(useTimePeriod().customRange.value).toEqual({ from: '2026-12-01', to: '2026-12-05' })
+
+    route.query = { period: 'last_month' }
+    expect(useTimePeriod().customRange.value).toBeUndefined()
+  })
+
   it('keeps the other filters and drops the old range', () => {
     route.query = { period: 'custom', from: '2026-12-01', to: '2026-12-05', employee: '3' }
     useTimePeriod().pick('last_month')

@@ -5,6 +5,7 @@ definePageMeta({ permission: 'manage-time-records' })
 
 const route = useRoute()
 const report = useTemplateRef<{ refresh: () => Promise<void> }>('report')
+const board = useTemplateRef<{ refresh: () => Promise<void> }>('board')
 const selected = ref<TimeEntry | null>(null)
 const open = useOpenWhile(selected)
 
@@ -21,21 +22,20 @@ function employeeItems(meta: TimeEntryList['meta'] | undefined) {
   return [{ value: 0, label: 'All employees' }, ...(meta?.employees ?? []).map(({ id, name, is_active }) => ({ value: id, label: is_active ? name : `${name} (deactivated)` }))]
 }
 
-function stateOptions(meta: TimeEntryList['meta'] | undefined) {
-  return [
-    { value: false, label: 'All records', icon: 'i-lucide-list' },
-    { value: true, label: 'No time out', icon: 'i-lucide-triangle-alert', tone: 'error' as const, count: meta?.missing_count }
-  ]
-}
-
 function onSaved() {
   selected.value = null
   report.value?.refresh()
+  board.value?.refresh()
 }
 </script>
 
 <template>
   <AppPagePanel title="Time records">
+    <TimeTodayBoard
+      ref="board"
+      @select="(id: number) => filter({ employee: String(id), missing: undefined })"
+    />
+
     <TimeEntryReport
       ref="report"
       path="/time-records"
@@ -46,22 +46,28 @@ function onSaved() {
       @select="(entry: TimeEntry) => { selected = entry }"
     >
       <template #filters="{ meta }">
-        <div class="flex flex-wrap items-center gap-3">
-          <USelect
-            :model-value="employee"
-            :items="employeeItems(meta)"
-            icon="i-lucide-user"
-            aria-label="Employee"
-            class="w-full sm:w-64"
-            @update:model-value="(id: number) => filter({ employee: id ? String(id) : undefined })"
-          />
-          <UiChipGroup
-            :model-value="isMissing"
-            :options="stateOptions(meta)"
-            label="State"
-            @update:model-value="(value: boolean | null | undefined) => filter({ missing: value ? '1' : undefined })"
-          />
-        </div>
+        <USelect
+          :model-value="employee"
+          :items="employeeItems(meta)"
+          icon="i-lucide-user"
+          aria-label="Employee"
+          class="w-full sm:w-56"
+          @update:model-value="(id: number) => filter({ employee: id ? String(id) : undefined })"
+        />
+      </template>
+      <!-- Only there when something needs correcting. -->
+      <template #notice="{ meta }">
+        <UButton
+          v-if="isMissing || meta.missing_count"
+          :label="isMissing ? 'Without time out' : `${meta.missing_count} without time out`"
+          icon="i-lucide-triangle-alert"
+          :trailing-icon="isMissing ? 'i-lucide-x' : undefined"
+          :color="isMissing ? 'secondary' : 'error'"
+          :variant="isMissing ? 'solid' : 'soft'"
+          :aria-pressed="isMissing"
+          class="rounded-full sm:ms-auto"
+          @click="filter({ missing: isMissing ? undefined : '1' })"
+        />
       </template>
     </TimeEntryReport>
 

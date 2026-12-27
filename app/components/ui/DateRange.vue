@@ -4,7 +4,8 @@ import type { ButtonProps } from '@nuxt/ui'
 import type { DayRange } from '~/utils/format'
 
 /**
- * First and last day picked in one calendar: two months side by side, or one in a drawer on phones. Nothing
+ * "Custom range" pill, for the end of a row of period pills (slot of `UiChipGroup`): opens a calendar, then
+ * shows the picked days itself. First and last day are picked in one calendar: two months side by side, or one in a drawer on phones. Nothing
  * changes before Done; Clear then Done gives `undefined`. `maxDays` is the longest range the API takes.
  */
 const props = defineProps<{ label?: string, maxDays?: number }>()
@@ -58,16 +59,15 @@ function isTooFar(day: DateValue) {
   return !!props.maxDays && !!start && isHalfPicked.value && Math.abs(day.compare(start)) >= props.maxDays
 }
 
-const name = computed(() => props.label ?? 'Days')
+const name = computed(() => props.label ?? 'Custom range')
 const trigger = computed<ButtonProps>(() => ({
-  'label': model.value ? dayRange(model.value) : 'Pick the days',
-  'aria-label': `${name.value}: ${model.value ? dayRange(model.value) : 'not picked'}`,
+  'label': model.value ? dayRange(model.value) : name.value,
+  'aria-label': model.value ? `${name.value}: ${dayRange(model.value)}` : name.value,
+  'aria-pressed': !!model.value,
   'icon': 'i-lucide-calendar-days',
-  'trailingIcon': 'i-lucide-chevron-down',
-  'color': 'neutral',
-  'variant': 'outline',
-  'class': 'justify-start max-sm:w-full',
-  'ui': { leadingIcon: 'text-dimmed', trailingIcon: 'ms-auto text-dimmed' }
+  'color': model.value ? 'secondary' : 'neutral',
+  'variant': model.value ? 'solid' : 'outline',
+  'class': 'shrink-0 rounded-full px-3 text-[15px] sm:px-4.5'
 }))
 
 function done() {
@@ -104,7 +104,7 @@ function done() {
       <UButton
         label="Done"
         color="secondary"
-        :disabled="isHalfPicked"
+        :disabled="isHalfPicked || (!range && !model)"
         @click="done"
       />
     </div>

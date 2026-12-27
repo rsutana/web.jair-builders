@@ -55,4 +55,12 @@ describe('UiDateRange', () => {
 
     expect(picker.emitted('update:modelValue')).toEqual([[undefined]])
   })
+
+  it('says Custom range until days are picked, and has nothing to finish before that', async () => {
+    await openPicker()
+
+    expect(picker.find('button').text()).toBe('Custom range')
+    expect(picker.find('button').attributes('aria-pressed')).toBe('false')
+    expect(button('Done').disabled).toBe(true)
+  })
 })

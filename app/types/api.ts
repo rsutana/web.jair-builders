@@ -669,6 +669,23 @@ export interface TimeEmployee {
   is_active: boolean
 }
 
+/** One person on the board of today (GET /time-records/today). */
+export interface TimeTodayPerson extends TimeEmployee {
+  mobile: string | null
+  state: 'working' | 'on_break' | 'done' | 'not_in'
+  /** Start of the work or break that is running. */
+  since: string | null
+  first_in: string | null
+  /** Null while working, and when the time out was forgotten. */
+  last_out: string | null
+  hours: number
+}
+
+export interface TimeToday {
+  server_time: string
+  people: TimeTodayPerson[]
+}
+
 export interface TimeEntry {
   id: number
   /** Day the shift started (YYYY-MM-DD), also for entries after midnight. */

@@ -95,6 +95,8 @@ function tone(option: ChipOption<T>) {
         :class="model === option.value ? 'bg-default/20' : 'bg-sand'"
       >{{ option.count }}</span>
     </button>
+    <!-- One more pill that does more than choose, such as UiDateRange. -->
+    <slot />
   </div>
 
   <div

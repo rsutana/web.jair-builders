@@ -3,7 +3,8 @@ import type { TimeEntry, TimeEntryList } from '~/types/api'
 
 /**
  * Time report with its period filters, total and pages: an employee's own (`/time-clock/entries`) or
- * everyone's (`/time-records`). `filters` adds more filters, `query` their values, `empty` the words for no rows.
+ * everyone's (`/time-records`). `filters` adds more filters before the periods, `notice` something at the end
+ * of the totals, `query` their values, `empty` the words for no rows.
  */
 const props = defineProps<{
   path: string
@@ -15,7 +16,7 @@ const props = defineProps<{
 const emit = defineEmits<{ select: [entry: TimeEntry] }>()
 
 const api = useApi()
-const { periods, period, query: periodQuery, pick, pickRange } = useTimePeriod()
+const { periods, period, customRange, query: periodQuery, pick, pickRange } = useTimePeriod()
 const page = ref(1)
 const perPage = ref(50)
 const perPageOptions = [10, 20, 50, 100]
@@ -33,22 +34,15 @@ const { data: list, status, error, refresh } = useAsyncData(`time-report:${props
 
 const meta = computed(() => list.value?.meta)
 
-/** The days the server answered for, also for a named period. */
-const days = computed({
-  get: () => meta.value ? { from: meta.value.first_day, to: meta.value.last_day } : undefined,
-  set: pickRange
-})
-
 defineExpose({ refresh })
 </script>
 
 <template>
   <div class="flex flex-col gap-4">
     <div class="flex flex-wrap items-center gap-3">
-      <UiDateRange
-        v-model="days"
-        label="Days of the report"
-        :max-days="366"
+      <slot
+        name="filters"
+        :meta="meta"
       />
       <UiChipGroup
         :model-value="period"
@@ -56,20 +50,31 @@ defineExpose({ refresh })
         label="Period"
         scroll
         @update:model-value="pick"
-      />
+      >
+        <UiDateRange
+          :model-value="customRange"
+          :max-days="366"
+          @update:model-value="pickRange"
+        />
+      </UiChipGroup>
     </div>
-    <slot
-      name="filters"
-      :meta="meta"
-    />
 
     <div
       v-if="meta"
-      class="flex flex-wrap items-baseline gap-x-6 gap-y-1"
+      class="flex flex-wrap items-center gap-x-6 gap-y-1"
       aria-live="polite"
     >
+      <!-- The days the server chose for a named period; a custom range shows its own. -->
+      <span
+        v-if="!customRange"
+        class="font-semibold"
+      >{{ dayRange({ from: meta.first_day, to: meta.last_day }) }}</span>
       <span class="text-muted">Worked <strong class="font-display text-xl text-highlighted">{{ hours(meta.total_hours) }}</strong></span>
       <span class="text-muted">Breaks {{ hours(meta.break_hours) }}, not counted</span>
+      <slot
+        name="notice"
+        :meta="meta"
+      />
     </div>
 
     <UEmpty
