@@ -1,21 +1,23 @@
 <script setup lang="ts">
 import type { TableColumn, TableRow } from '@nuxt/ui'
-import type { SideNavGroup } from '~/components/ui/SideNav.vue'
 import type { Paginated, Product, ProductListMeta } from '~/types/api'
 
 definePageMeta({ permission: 'manage-products' })
 
 const api = useApi()
-const { categories, brands, load: loadCatalog } = useCatalog()
-const { filter, category, brand, levels, link } = useProductFilters()
+const { run } = useAction()
+const { load: loadCatalog } = useCatalog()
+const { filter, category, brand } = useProductFilters()
 const search = ref('')
 const debouncedSearch = refDebounced(search, 250)
 const page = ref(1)
 const selected = ref<Product | null>(null)
-const panel = ref<'detail' | 'add' | 'edit' | null>(null)
+/** The panel adds a product, or shows and edits the `selected` one. */
+const panelOpen = ref(false)
+const dirty = ref(false)
+const adjusting = ref<Product | null>(null)
+const adjustOpen = useOpenWhile(adjusting)
 const importOpen = ref(false)
-
-const brandItems = computed(() => brands.value.map(({ id, name }) => ({ value: id, label: name })))
 
 watch([debouncedSearch, filter, category, brand], () => {
   page.value = 1
@@ -33,25 +35,6 @@ const { data, status, refresh } = await useAsyncData('products', () => api.get<P
   per_page: 50
 }), { watch: [debouncedSearch, filter, category, brand, page] })
 
-/** Choices that work together, also with the brand: each link changes its own and keeps the others. */
-const groups = computed<SideNavGroup[]>(() => [
-  {
-    label: 'Products',
-    active: filter.value,
-    items: levels(data.value?.meta.counts).map(level => ({ ...level, to: link({ filter: level.value }) }))
-  },
-  {
-    label: 'Category',
-    active: String(category.value ?? 'all'),
-    items: [{ id: undefined, name: 'All categories', icon: 'i-lucide-tags' }, ...categories.value].map(({ id, name, icon }) => ({
-      value: String(id ?? 'all'),
-      label: name,
-      icon: icon ?? DEFAULT_CATEGORY_ICON,
-      to: link({ category: id })
-    }))
-  }
-])
-
 const columns: TableColumn<Product>[] = [
   { accessorKey: 'name', header: 'Product', meta: mainColumn },
   { accessorKey: 'category', header: 'Category', meta: hideBelow['2xl'] },
@@ -63,41 +46,50 @@ const columns: TableColumn<Product>[] = [
   openColumn()
 ]
 
-function open(_event: Event, row: TableRow<Product>) {
-  selected.value = row.original
-  panel.value = 'detail'
-  api.get<Product>(`/products/${row.original.id}`).then((product) => {
-    if (selected.value?.id === product.id) {
-      selected.value = product
-    }
-  })
+function openPanel(product: Product | null) {
+  selected.value = product
+  panelOpen.value = true
 }
 
-function onUpdated(product: Product) {
-  selected.value = product
-  panel.value = 'detail'
+function open(_event: Event, row: TableRow<Product>) {
+  openPanel(row.original)
+  reloadSelected()
+}
+
+/** The full record: price history and current stock. What is typed in the form stays. */
+async function reloadSelected() {
+  const id = selected.value?.id
+  const product = await run(() => api.get<Product>(`/products/${id}`))
+  if (product && selected.value?.id === product.id) {
+    selected.value = product
+  }
+}
+
+async function onSaved(product: Product) {
+  if (selected.value) {
+    panelOpen.value = false
+  } else {
+    // Stay on the new product, so its barcode label can be printed.
+    search.value = ''
+    openPanel(product)
+    await navigateTo('/products')
+  }
   refresh()
 }
 
-async function onCreated(product: Product) {
-  search.value = ''
-  selected.value = product
-  panel.value = 'detail'
-  await navigateTo('/products')
+function onAdjusted() {
+  adjusting.value = null
+  reloadSelected()
   refresh()
 }
 
 const panelText = computed(() => {
   const product = selected.value
 
-  return panel.value === 'add'
-    ? { title: 'Add product', description: 'SKU, name and a selling price are required.' }
-    : {
-        title: panel.value === 'edit' ? `Edit ${product?.name}` : product?.name,
-        description: [product?.sku, product?.brand?.name, product?.category?.name].filter(Boolean).join(' · ')
-      }
+  return product
+    ? { title: product.name, description: [product.sku, product.brand?.name, product.category?.name].filter(Boolean).join(' · ') }
+    : { title: 'Add product', description: 'SKU, name and a selling price are required.' }
 })
-const slideoverOpen = useOpenWhile(panel)
 
 function availableClass(product: Product): string {
   return product.stock_status === 'out' ? 'text-error' : product.stock_status === 'low' ? 'text-warning' : ''
@@ -118,125 +110,111 @@ function availableClass(product: Product): string {
         label="Add product"
         icon="i-lucide-plus"
         color="primary"
-        @click="panel = 'add'"
+        @click="openPanel(null)"
       />
     </template>
 
-    <div class="flex flex-col gap-5 xl:grid xl:grid-cols-[240px_1fr]">
-      <UiSideNav
-        label="Filter products"
-        :groups="groups"
+    <div class="flex min-w-0 flex-col gap-4">
+      <ProductsFilterBar
+        v-model:search="search"
+        :by="['category', 'brand']"
+        :counts="data?.meta.counts"
+        placeholder="Search name, brand, SKU, barcode"
       />
 
-      <div class="flex min-w-0 flex-col gap-4">
-        <div class="flex flex-col gap-3 sm:flex-row">
-          <UInput
-            v-model="search"
-            icon="i-lucide-search"
-            placeholder="Search name, brand, SKU or scan barcode"
-            class="w-full sm:max-w-sm"
-            aria-label="Search products"
-          />
-          <USelectMenu
-            v-if="brandItems.length"
-            :model-value="brand"
-            :items="brandItems"
-            value-key="value"
-            icon="i-lucide-badge-check"
-            placeholder="All brands"
-            :search-input="{ placeholder: 'Find brand' }"
-            clear
-            class="w-full sm:w-56"
-            aria-label="Filter by brand"
-            @update:model-value="id => navigateTo(link({ brand: id }))"
-          />
-        </div>
-
-        <!-- Replaces the table: inside it the box would sit in another box. -->
-        <UEmpty
-          v-if="data && !data.data.length"
-          icon="i-lucide-package-search"
-          title="No products match"
-          description="Try another search or filter."
+      <!-- Replaces the table: inside it the box would sit in another box. -->
+      <UEmpty
+        v-if="data && !data.data.length"
+        icon="i-lucide-package-search"
+        title="No products match"
+        description="Try another search or filter."
+        :loading="status === 'pending'"
+      />
+      <div
+        v-else
+        class="overflow-hidden rounded-2xl bg-default ring ring-line"
+      >
+        <UTable
+          :data="data?.data ?? []"
+          :columns="columns"
           :loading="status === 'pending'"
-        />
-        <div
-          v-else
-          class="overflow-hidden rounded-2xl bg-default ring ring-line"
+          :ui="{ th: 'px-2 first:ps-3', td: 'px-2 first:ps-3 py-2.5 text-[15px]' }"
+          @select="open"
         >
-          <UTable
-            :data="data?.data ?? []"
-            :columns="columns"
-            :loading="status === 'pending'"
-            :ui="{ th: 'px-2 first:ps-3', td: 'px-2 first:ps-3 py-2.5 text-[15px]' }"
-            @select="open"
-          >
-            <template #name-cell="{ row }">
-              <div class="flex flex-col">
-                <span class="font-semibold whitespace-normal text-highlighted">{{ row.original.name }}</span>
-                <span class="text-sm whitespace-normal text-muted">{{ row.original.sku }}<template v-if="row.original.brand"> · {{ row.original.brand.name }}</template><span class="2xl:hidden"> · {{ row.original.category?.name }}</span></span>
-              </div>
-            </template>
-            <template #category-cell="{ row }">
-              {{ row.original.category?.name }}
-            </template>
-            <template #qty_available-cell="{ row }">
-              <span
-                class="block text-right font-bold"
-                :class="availableClass(row.original)"
-              >{{ qty(row.original.qty_available, row.original.unit) }}</span>
-            </template>
-            <template #average_cost-cell="{ row }">
-              <span class="block text-right">{{ row.original.average_cost == null ? 'Not received' : peso(row.original.average_cost) }}</span>
-            </template>
-            <template #price-cell="{ row }">
-              <span class="block text-right font-semibold">{{ peso(row.original.price) }}</span>
-            </template>
-            <template #margin_pct-cell="{ row }">
-              <span class="block text-right">{{ percent(row.original.margin_pct) }}</span>
-            </template>
-            <template #stock_status-cell="{ row }">
-              <UiStockBadge :status="row.original.stock_status" />
-            </template>
-          </UTable>
-        </div>
+          <template #name-cell="{ row }">
+            <div class="flex flex-col">
+              <span class="font-semibold whitespace-normal text-highlighted">{{ row.original.name }}</span>
+              <span class="text-sm whitespace-normal text-muted">{{ row.original.sku }}<template v-if="row.original.brand"> · {{ row.original.brand.name }}</template><span class="2xl:hidden"> · {{ row.original.category?.name }}</span></span>
+            </div>
+          </template>
+          <template #category-cell="{ row }">
+            {{ row.original.category?.name }}
+          </template>
+          <template #qty_available-cell="{ row }">
+            <span
+              class="block text-right font-bold"
+              :class="availableClass(row.original)"
+            >{{ qty(row.original.qty_available, row.original.unit) }}</span>
+          </template>
+          <template #average_cost-cell="{ row }">
+            <span class="block text-right">{{ row.original.average_cost == null ? 'Not received' : peso(row.original.average_cost) }}</span>
+          </template>
+          <template #price-cell="{ row }">
+            <span class="block text-right font-semibold">{{ peso(row.original.price) }}</span>
+          </template>
+          <template #margin_pct-cell="{ row }">
+            <span class="block text-right">{{ percent(row.original.margin_pct) }}</span>
+          </template>
+          <template #stock_status-cell="{ row }">
+            <UiStockBadge :status="row.original.stock_status" />
+          </template>
+        </UTable>
+      </div>
 
-        <div
-          v-if="(data?.meta.last_page ?? 1) > 1"
-          class="flex justify-end"
-        >
-          <UPagination
-            v-model:page="page"
-            :total="data?.meta.total ?? 0"
-            :items-per-page="data?.meta.per_page ?? 50"
-          />
-        </div>
+      <div
+        v-if="(data?.meta.last_page ?? 1) > 1"
+        class="flex justify-end"
+      >
+        <UPagination
+          v-model:page="page"
+          :total="data?.meta.total ?? 0"
+          :items-per-page="data?.meta.per_page ?? 50"
+        />
       </div>
     </div>
 
+    <!-- Not dismissible while something is unsaved: a stray tap outside would throw it away. -->
     <USlideover
-      v-model:open="slideoverOpen"
+      v-model:open="panelOpen"
       :title="panelText.title"
       :description="panelText.description"
-      :ui="{ content: 'max-w-xl', body: 'bg-concrete' }"
+      :dismissible="!dirty"
+      :ui="{ content: 'sm:max-w-xl', body: 'bg-default' }"
     >
       <template #body>
         <ProductsProductForm
-          v-if="panel === 'add'"
-          @saved="onCreated"
-          @cancel="panel = null"
+          :key="selected?.id ?? 'new'"
+          v-model:dirty="dirty"
+          :product="selected ?? undefined"
+          @saved="onSaved"
+          @cancel="panelOpen = false"
+          @adjust="adjusting = selected"
         />
-        <ProductsProductForm
-          v-else-if="panel === 'edit' && selected"
-          :product="selected"
-          @saved="onUpdated"
-          @cancel="panel = 'detail'"
-        />
-        <ProductsProductDetail
-          v-else-if="selected"
-          :product="selected"
-          @updated="onUpdated"
-          @edit="panel = 'edit'"
+      </template>
+    </USlideover>
+
+    <USlideover
+      v-model:open="adjustOpen"
+      :title="`Adjust ${adjusting?.name ?? ''}`"
+      :description="adjusting?.sku"
+      :ui="{ content: 'max-w-lg', body: 'bg-concrete' }"
+    >
+      <template #body>
+        <StockAdjustPanel
+          v-if="adjusting"
+          :product="adjusting"
+          @posted="onAdjusted"
+          @cancel="adjusting = null"
         />
       </template>
     </USlideover>

@@ -1,0 +1,34 @@
+import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { ProductsFilterBar, USelectMenu } from '#components'
+import type { Brand, Category } from '~/types/api'
+
+describe('ProductsFilterBar', () => {
+  beforeEach(() => {
+    const { categories, brands, suppliers } = useCatalog()
+    categories.value = [{ id: 1, name: 'Tools' } as Category, { id: 2, name: 'Paint' } as Category]
+    brands.value = [{ id: 5, name: 'Boysen', category_ids: [2] }, { id: 6, name: 'DEWALT', category_ids: [1] }] as Brand[]
+    suppliers.value = []
+  })
+
+  async function pickers(by: ('category' | 'brand' | 'supplier')[], route = '/login') {
+    const bar = await mountSuspended(ProductsFilterBar, { route, props: { by, placeholder: 'Search', search: '' } })
+
+    return bar.findAllComponents(USelectMenu)
+  }
+
+  it('shows the asked pickers that have something to pick', async () => {
+    expect((await pickers(['category', 'brand', 'supplier'])).map(picker => picker.props('placeholder'))).toEqual(['All categories', 'All brands'])
+    expect((await pickers(['category'])).map(picker => picker.props('placeholder'))).toEqual(['All categories'])
+
+    useCatalog().brands.value = []
+    expect(await pickers(['brand'])).toHaveLength(0)
+  })
+
+  it('lists the brands of the chosen category first', async () => {
+    const [brand] = await pickers(['brand'], '/login?category=1')
+    const groups = brand!.props('items') as { label: string }[][]
+
+    expect(groups.map(group => group.map(({ label }) => label))).toEqual([['Tools', 'DEWALT'], ['Other brands', 'Boysen']])
+  })
+})

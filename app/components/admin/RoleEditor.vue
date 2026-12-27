@@ -107,30 +107,37 @@ const isOwnerRole = computed(() => editing.value === 'owner')
     <USlideover
       :open="editing !== null"
       :title="editing === 'new' ? 'New role' : `Edit ${form.name}`"
-      :ui="{ content: 'max-w-xl', body: 'bg-concrete' }"
+      :ui="{ content: 'max-w-xl', body: 'bg-default' }"
       @update:open="(value: boolean) => { if (!value) editing = null }"
     >
       <template #body>
         <form
-          class="flex flex-col gap-4"
+          class="flex flex-col gap-7"
           novalidate
           @submit.prevent="save"
         >
-          <UFormField
-            label="Name"
-            :error="error?.field('name') ?? error?.field('code')"
-          >
-            <UInput
-              v-model="form.name"
-              class="w-full"
+          <UiFormSection title="Details">
+            <UFormField
+              label="Name"
+              :error="error?.field('name') ?? error?.field('code')"
+            >
+              <UInput
+                v-model="form.name"
+                class="w-full"
+              />
+            </UFormField>
+            <UFormField label="Description">
+              <UInput
+                v-model="form.description"
+                class="w-full"
+              />
+            </UFormField>
+            <USwitch
+              v-if="!isOwnerRole"
+              v-model="form.is_active"
+              label="Role in use"
             />
-          </UFormField>
-          <UFormField label="Description">
-            <UInput
-              v-model="form.description"
-              class="w-full"
-            />
-          </UFormField>
+          </UiFormSection>
           <UAlert
             v-if="isOwnerRole"
             color="info"
@@ -138,28 +145,23 @@ const isOwnerRole = computed(() => editing.value === 'owner')
             title="The Owner role always has every permission and stays active."
           />
           <template v-else>
-            <USwitch
-              v-model="form.is_active"
-              label="Role in use"
-            />
-            <section
+            <UiFormSection
               v-for="[group, permissions] in groups"
               :key="group"
-              class="flex flex-col gap-1 rounded-2xl bg-default p-4 ring ring-line"
+              :title="group"
             >
-              <h3 class="mb-1 font-display font-bold">
-                {{ group }}
-              </h3>
-              <UCheckbox
-                v-for="permission in permissions"
-                :key="permission.code"
-                :model-value="form.permissions.includes(permission.code)"
-                :label="permission.name"
-                :description="permission.description ?? undefined"
-                class="min-h-11"
-                @update:model-value="(value: boolean | 'indeterminate') => toggle(permission.code, value === true)"
-              />
-            </section>
+              <div class="flex flex-col gap-1">
+                <UCheckbox
+                  v-for="permission in permissions"
+                  :key="permission.code"
+                  :model-value="form.permissions.includes(permission.code)"
+                  :label="permission.name"
+                  :description="permission.description ?? undefined"
+                  class="min-h-11"
+                  @update:model-value="(value: boolean | 'indeterminate') => toggle(permission.code, value === true)"
+                />
+              </div>
+            </UiFormSection>
           </template>
           <div class="flex justify-end gap-2">
             <UButton

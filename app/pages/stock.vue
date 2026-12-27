@@ -8,8 +8,8 @@ const api = useApi()
 const auth = useAuthStore()
 const route = useRoute()
 const toast = useToast()
-const { categoryItems, brands, suppliers, load: loadCatalog } = useCatalog()
-const { filter, category, brand, supplier, levels, link } = useProductFilters()
+const { load: loadCatalog } = useCatalog()
+const { filter, category, brand, supplier, link } = useProductFilters()
 const search = ref('')
 const debouncedSearch = refDebounced(search, 250)
 const page = ref(1)
@@ -44,12 +44,6 @@ const sorting = computed<{ id: string, desc: boolean }[]>({
     navigateTo(link({ sort: order?.id, direction: order?.desc ? 'desc' : undefined }))
   }
 })
-
-const pickers = computed(() => [
-  { key: 'category', value: category.value, items: categoryItems.value, placeholder: 'All categories', icon: 'i-lucide-tags' },
-  { key: 'brand', value: brand.value, items: brands.value.map(({ id, name }) => ({ value: id, label: name })), placeholder: 'All brands', icon: 'i-lucide-badge-check' },
-  { key: 'supplier', value: supplier.value, items: suppliers.value.map(({ id, name }) => ({ value: id, label: name })), placeholder: 'All suppliers', icon: 'i-lucide-truck' }
-].filter(({ items }) => items.length))
 
 const onHandQuery = computed(() => ({
   search: debouncedSearch.value || undefined,
@@ -163,42 +157,21 @@ async function confirmDamaged() {
       />
 
       <div class="flex min-w-0 flex-col gap-4">
-        <UiChipGroup
+        <ProductsFilterBar
           v-if="tab === 'onhand'"
-          :model-value="filter"
-          :options="levels(stock?.meta.counts)"
-          label="Filter by stock level"
-          scroll
-          @update:model-value="value => navigateTo(link({ filter: value }))"
+          v-model:search="search"
+          :by="['category', 'brand', 'supplier']"
+          :counts="stock?.meta.counts"
+          placeholder="Search name or SKU"
         />
-        <div
-          v-if="tab !== 'damaged'"
-          class="flex flex-col gap-3 sm:flex-row sm:flex-wrap"
-        >
-          <UInput
-            v-model="search"
-            icon="i-lucide-search"
-            :placeholder="tab === 'ledger' ? 'Search product or document no.' : 'Search name or SKU'"
-            class="w-full sm:max-w-sm sm:min-w-52 sm:flex-1"
-            aria-label="Search stock"
-          />
-          <template v-if="tab === 'onhand'">
-            <USelectMenu
-              v-for="picker in pickers"
-              :key="picker.key"
-              :model-value="picker.value"
-              :items="picker.items"
-              value-key="value"
-              :icon="picker.icon"
-              :placeholder="picker.placeholder"
-              :search-input="{ placeholder: `Find ${picker.key}` }"
-              clear
-              class="w-full sm:w-auto sm:min-w-40 sm:flex-1"
-              :aria-label="`Filter by ${picker.key}`"
-              @update:model-value="id => navigateTo(link({ [picker.key]: id }))"
-            />
-          </template>
-        </div>
+        <UInput
+          v-else-if="tab === 'ledger'"
+          v-model="search"
+          icon="i-lucide-search"
+          placeholder="Search product or document no."
+          class="w-full sm:max-w-sm"
+          aria-label="Search movements"
+        />
 
         <!-- Replaces the table: inside it the box would sit in another box. -->
         <UEmpty

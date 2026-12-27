@@ -27,6 +27,12 @@ export default defineAppConfig({
         tr: 'group/row'
       }
     },
+    // White box, so an unticked one shows on tinted grounds.
+    checkbox: {
+      slots: {
+        base: 'bg-default'
+      }
+    },
     // Larger tap area than the switch itself, for fingers.
     switch: {
       slots: {
