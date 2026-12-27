@@ -88,23 +88,6 @@ const totals = computed(() => data.value?.meta.totals)
         @click="startAdd"
       />
     </template>
-    <template #toolbar>
-      <div class="flex w-full flex-wrap items-center gap-3 py-2">
-        <UInput
-          v-model="search"
-          icon="i-lucide-search"
-          placeholder="Name or phone"
-          class="w-full sm:max-w-xs"
-          aria-label="Search customers"
-        />
-        <UiChipGroup
-          v-model="filter"
-          :options="filters"
-          label="Filter customers"
-          scroll
-        />
-      </div>
-    </template>
 
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
       <UiStatTile
@@ -130,48 +113,66 @@ const totals = computed(() => data.value?.meta.totals)
       />
     </div>
 
-    <div class="overflow-hidden rounded-2xl bg-default ring ring-line">
-      <UTable
-        :data="data?.data ?? []"
-        :columns="columns"
-        :loading="status === 'pending'"
-        :ui="{ td: 'py-3 text-[15px] max-sm:px-3', th: 'max-sm:px-3' }"
-        @select="open"
-      >
-        <template #name-cell="{ row }">
-          <div class="flex flex-col">
-            <span class="font-semibold whitespace-normal text-highlighted">{{ row.original.name }}</span>
-            <span class="text-sm whitespace-normal text-muted">{{ row.original.type_label }}<span
-              v-if="row.original.phone"
-              class="xl:hidden"
-            > · {{ row.original.phone }}</span></span>
+    <div class="flex min-w-0 flex-col gap-4">
+      <div class="flex flex-wrap items-center gap-3">
+        <UInput
+          v-model="search"
+          icon="i-lucide-search"
+          placeholder="Name or phone"
+          class="w-full sm:max-w-xs"
+          aria-label="Search customers"
+        />
+        <UiChipGroup
+          v-model="filter"
+          :options="filters"
+          label="Filter customers"
+          scroll
+        />
+      </div>
+
+      <div class="overflow-hidden rounded-2xl bg-default ring ring-line">
+        <UTable
+          :data="data?.data ?? []"
+          :columns="columns"
+          :loading="status === 'pending'"
+          :ui="{ td: 'py-3 text-[15px] max-sm:px-3', th: 'max-sm:px-3' }"
+          @select="open"
+        >
+          <template #name-cell="{ row }">
+            <div class="flex flex-col">
+              <span class="font-semibold whitespace-normal text-highlighted">{{ row.original.name }}</span>
+              <span class="text-sm whitespace-normal text-muted">{{ row.original.type_label }}<span
+                v-if="row.original.phone"
+                class="xl:hidden"
+              > · {{ row.original.phone }}</span></span>
+              <UBadge
+                :label="STATUS[row.original.status].label"
+                :color="STATUS[row.original.status].color"
+                :icon="STATUS[row.original.status].icon"
+                variant="soft"
+                class="mt-1.5 self-start md:hidden"
+              />
+            </div>
+          </template>
+          <template #phone-cell="{ row }">
+            {{ row.original.phone ?? '—' }}
+          </template>
+          <template #balance-cell="{ row }">
+            <span class="block text-right font-semibold">{{ row.original.balance ? peso(row.original.balance) : '—' }}</span>
+          </template>
+          <template #available_credit-cell="{ row }">
+            <span class="block text-right">{{ row.original.has_credit ? peso(row.original.available_credit) : '—' }}</span>
+          </template>
+          <template #status-cell="{ row }">
             <UBadge
               :label="STATUS[row.original.status].label"
               :color="STATUS[row.original.status].color"
               :icon="STATUS[row.original.status].icon"
               variant="soft"
-              class="mt-1.5 self-start md:hidden"
             />
-          </div>
-        </template>
-        <template #phone-cell="{ row }">
-          {{ row.original.phone ?? '—' }}
-        </template>
-        <template #balance-cell="{ row }">
-          <span class="block text-right font-semibold">{{ row.original.balance ? peso(row.original.balance) : '—' }}</span>
-        </template>
-        <template #available_credit-cell="{ row }">
-          <span class="block text-right">{{ row.original.has_credit ? peso(row.original.available_credit) : '—' }}</span>
-        </template>
-        <template #status-cell="{ row }">
-          <UBadge
-            :label="STATUS[row.original.status].label"
-            :color="STATUS[row.original.status].color"
-            :icon="STATUS[row.original.status].icon"
-            variant="soft"
-          />
-        </template>
-      </UTable>
+          </template>
+        </UTable>
+      </div>
     </div>
 
     <USlideover

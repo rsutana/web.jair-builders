@@ -11,8 +11,13 @@ import type { DayRange } from '~/utils/format'
 const props = defineProps<{ label?: string, maxDays?: number }>()
 const model = defineModel<DayRange>()
 
-/** Days between the first and the last: lighter than those two. */
-const MIDDLE_DAY = 'data-selected:not-data-selection-start:not-data-selection-end:bg-secondary/20 data-selected:not-data-selection-start:not-data-selection-end:text-default'
+/** Only the first and the last day are filled circles; the days between them sit on the band. */
+const DAY = 'mx-0 size-10 md:mx-0.5 md:size-11 data-highlighted:not-data-selected:bg-transparent data-selected:not-data-selection-start:not-data-selection-end:bg-transparent data-selected:not-data-selection-start:not-data-selection-end:text-default'
+/** The band behind the days, from the middle of the first day to the middle of the last, rounded where a week ends. */
+const BAND = 'flex justify-center before:absolute before:inset-x-0 before:inset-y-0.5 first:before:rounded-s-full last:before:rounded-e-full'
+const PICKED_BAND = 'has-data-selected:before:bg-secondary-100 has-data-selection-start:before:start-1/2 has-data-selection-end:before:end-1/2'
+/** Between the two clicks: around the day under the pointer too, which has no circle and may be before the first click. */
+const PREVIEW_BAND = 'has-data-highlighted:before:bg-secondary-100 has-data-highlighted-start:before:rounded-s-full has-data-highlighted-end:before:rounded-e-full has-[[data-highlighted-start][data-selected]]:before:start-1/2 has-[[data-highlighted-end][data-selected]]:before:end-1/2'
 
 const NOTHING = { start: undefined, end: undefined }
 
@@ -52,6 +57,17 @@ const hint = computed(() => {
   return range.value ? dayRange(range.value) : 'Pick the first day'
 })
 
+/**
+ * The calendar has one heading for both months: "November - December 2026", or "December 2026 - January 2027".
+ * Taken apart rather than counted from `month`, which can also be the month on the right.
+ */
+function monthTitles(heading: string) {
+  const titles = heading.split(' - ')
+  const year = heading.slice(-4)
+
+  return titles.map(title => /\d{4}$/.test(title) ? title : `${title} ${year}`)
+}
+
 /** Not the calendar's own `maximumDays`: that one highlights every day still allowed instead of the range. */
 function isTooFar(day: DateValue) {
   const { start } = draft.value
@@ -64,7 +80,7 @@ const trigger = computed<ButtonProps>(() => ({
   'label': model.value ? dayRange(model.value) : name.value,
   'aria-label': model.value ? `${name.value}: ${dayRange(model.value)}` : name.value,
   'aria-pressed': !!model.value,
-  'icon': 'i-lucide-calendar-days',
+  'icon': 'i-lucide-calendar-search',
   'color': model.value ? 'secondary' : 'neutral',
   'variant': model.value ? 'solid' : 'outline',
   'class': 'shrink-0 rounded-full px-3 text-[15px] sm:px-4.5'
@@ -87,12 +103,30 @@ function done() {
       :number-of-months="isSmall ? 1 : 2"
       :is-date-disabled="isTooFar"
       :view-control="false"
+      :year-controls="false"
+      :prev-month="{ class: 'absolute start-0 top-0' }"
+      :next-month="{ class: 'absolute end-0 top-0' }"
       :ui="{
-        headingLabel: 'font-semibold',
-        headCell: 'text-sm font-semibold',
-        cellTrigger: ['size-10', MIDDLE_DAY]
+        header: 'relative',
+        heading: 'flex min-h-11 items-center',
+        body: 'gap-10 pt-2 sm:space-x-0',
+        headCell: 'text-sm font-medium text-muted',
+        gridRow: 'place-items-stretch',
+        cell: ['has-data-outside-view:invisible', BAND, isHalfPicked ? PREVIEW_BAND : PICKED_BAND],
+        cellTrigger: DAY
       }"
-    />
+    >
+      <!-- A title over each month, as wide as its days. -->
+      <template #heading="{ value }">
+        <span class="grid flex-1 auto-cols-fr grid-flow-col gap-10">
+          <span
+            v-for="title in monthTitles(value)"
+            :key="title"
+            class="px-11 font-display text-lg font-bold"
+          >{{ title }}</span>
+        </span>
+      </template>
+    </UCalendar>
     <div class="flex justify-end gap-2 border-t border-line pt-3">
       <UButton
         label="Clear"

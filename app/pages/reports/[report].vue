@@ -4,16 +4,20 @@ import { formatCell } from '~/utils/report-format'
 
 definePageMeta({ permission: 'view-reports' })
 
-type Period = 'today' | 'week' | 'mtd' | 'last-month'
-
 const route = useRoute()
 const api = useApi()
-const period = ref<Period>('week')
+// Same icons as the date filters on the dashboard and /sales.
+const { periods, period, customRange, query, pick, pickRange } = usePeriodQuery([
+  { value: 'today', label: 'Today', icon: 'i-lucide-sun' },
+  { value: 'week', label: 'Last 7 days', icon: 'i-lucide-calendar-range' },
+  { value: 'mtd', label: 'Month to date', icon: 'i-lucide-calendar-days' },
+  { value: 'last-month', label: 'Last month', icon: 'i-lucide-history' }
+], 'week')
 const sortKey = ref<string | null>(null)
 const sortDir = ref<1 | -1>(1)
 
 const { data: library } = await useAsyncData('report-library', () => api.get<ReportLibraryItem[]>('/reports'))
-const { data: report, status, error } = await useAsyncData(() => `report-${route.params.report}-${period.value}`, () => api.get<Report>(`/reports/${route.params.report}`, { period: period.value }), { watch: [period, () => route.params.report] })
+const { data: report, status, error } = await useAsyncData(() => `report-${route.params.report}`, () => api.get<Report>(`/reports/${route.params.report}`, query.value), { watch: [query] })
 
 watch(() => route.params.report, () => {
   sortKey.value = null
@@ -27,17 +31,13 @@ const groups = computed(() => {
 
   return [...byGroup.entries()].map(([label, items]) => ({
     label,
-    items: items.map(item => ({ value: item.key, label: item.title, icon: item.icon, to: `/reports/${item.key}` }))
+    // The period goes along to the next report.
+    items: items.map(item => ({ value: item.key, label: item.title, icon: item.icon, to: { path: `/reports/${item.key}`, query: route.query } }))
   }))
 })
 
-// Same icons as the date filters on the dashboard and /sales.
-const periods = [
-  { value: 'today' as const, label: 'Today', icon: 'i-lucide-sun' },
-  { value: 'week' as const, label: 'Last 7 days', icon: 'i-lucide-calendar-range' },
-  { value: 'mtd' as const, label: 'Month to date', icon: 'i-lucide-calendar-days' },
-  { value: 'last-month' as const, label: 'Last month', icon: 'i-lucide-history' }
-]
+/** "Last 7 days · Dec 21 – Dec 27" → the days only: the selected pill already names the period. */
+const periodDays = computed(() => report.value?.period_label.split(' · ').at(-1))
 
 const rows = computed(() => {
   const list = [...(report.value?.rows ?? [])]
@@ -73,7 +73,7 @@ function tone(value: string): string {
 }
 
 function exportCsv() {
-  window.open(api.url(`/reports/${route.params.report}`, { period: period.value, format: 'csv' }), '_blank')
+  window.open(api.url(`/reports/${route.params.report}`, { ...query.value, format: 'csv' }), '_blank')
 }
 
 function printIt() {
@@ -114,33 +114,42 @@ function printIt() {
           :title="error.message"
         />
         <template v-if="report">
-          <div class="flex flex-wrap items-center gap-3">
-            <p class="grow basis-80 text-muted max-sm:basis-full">
+          <!-- With a period: text, then pills on the left and their dates on the right. Without: text and "As of" share a row. -->
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
+            <p
+              class="text-muted"
+              :class="report.periodic ? 'basis-full' : 'grow basis-80 max-sm:basis-full'"
+            >
               {{ report.description }}
             </p>
             <UiChipGroup
               v-if="report.periodic"
-              v-model="period"
+              :model-value="period"
               :options="periods"
               label="Period"
               scroll
               class="print:hidden"
-            />
+              @update:model-value="pick"
+            >
+              <UiDateRange
+                :model-value="customRange"
+                :max-days="366"
+                @update:model-value="pickRange"
+              />
+            </UiChipGroup>
+            <!-- A custom range shows its days on its own pill; paper has no pills. -->
             <span
-              v-else
-              class="inline-flex items-center gap-1.5 text-sm font-semibold text-muted"
+              class="items-center gap-1.5 text-sm font-semibold text-muted sm:ms-auto"
+              :class="report.periodic && customRange ? 'hidden print:inline-flex' : 'inline-flex'"
             >
               <UIcon
+                v-if="!report.periodic"
                 name="i-lucide-calendar-clock"
                 class="size-4 shrink-0"
               />
-              {{ report.period_label }}
+              {{ periodDays }}
             </span>
           </div>
-          <span
-            v-if="report.periodic"
-            class="-mt-2 text-sm text-muted"
-          >{{ report.period_label }}</span>
 
           <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <UiStatTile

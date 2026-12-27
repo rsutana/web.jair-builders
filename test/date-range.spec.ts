@@ -63,4 +63,29 @@ describe('UiDateRange', () => {
     expect(picker.find('button').attributes('aria-pressed')).toBe('false')
     expect(button('Done').disabled).toBe(true)
   })
+
+  const titles = () => [...document.querySelectorAll('[data-slot="heading"] span span')].map(({ textContent }) => textContent)
+
+  it('has a title over each month, also after going to another one', async () => {
+    await openPicker({ from: '2026-12-21', to: '2026-12-27' })
+    expect(titles()).toEqual(['November 2026', 'December 2026'])
+
+    await click(document.querySelector<HTMLElement>('[aria-label="Next month"]')!)
+    expect(titles()).toEqual(['December 2026', 'January 2027'])
+  })
+
+  it('keeps the titles when a day in the month on the right is picked', async () => {
+    await openPicker({ from: '2026-12-21', to: '2026-12-27' })
+    await click(day('2026-12-03'))
+
+    expect(titles()).toEqual(['November 2026', 'December 2026'])
+  })
+
+  it('goes back and forth by month only', async () => {
+    await openPicker()
+
+    expect(document.querySelector('[aria-label="Previous month"]')).not.toBeNull()
+    expect(document.querySelector('[aria-label="Previous year"]')).toBeNull()
+    expect(document.querySelector('[aria-label="Next year"]')).toBeNull()
+  })
 })
