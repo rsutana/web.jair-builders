@@ -34,7 +34,19 @@ const kpis = computed(() => {
     { label: 'Net sales', icon: 'i-lucide-receipt-text', value: peso(k.net_sales), sub: `${k.sales_count} sales · after discounts and returns`, to: '/reports/sales-summary', tone: 'default' as const },
     { label: 'Gross profit', icon: 'i-lucide-trending-up', value: peso(k.gross_profit), sub: `${percent(k.margin_pct)} gross margin · before expenses`, to: '/reports/gross-profit', tone: 'success' as const },
     { label: 'Inventory value', icon: 'i-lucide-warehouse', value: peso(k.inventory_value), sub: `At moving average cost · ${k.product_count} products`, to: '/reports/inventory-valuation', tone: 'default' as const },
-    { label: 'Low or out of stock', icon: 'i-lucide-package-minus', value: `${k.low_count + k.out_count} products`, sub: `${k.low_count} below reorder level · ${k.out_count} out of stock`, to: '/stock', tone: k.low_count + k.out_count ? 'warning' as const : 'success' as const }
+    {
+      label: 'Low or out of stock',
+      icon: 'i-lucide-package-minus',
+      value: `${k.low_count + k.out_count} products`,
+      sub: '',
+      // Each count opens the list of those products; the rest of the card shows the lowest stock first.
+      links: [
+        { label: `${k.low_count} below reorder level`, to: k.low_count ? '/stock/onhand?filter=low' : undefined },
+        { label: `${k.out_count} out of stock`, to: k.out_count ? '/stock/onhand?filter=out' : undefined }
+      ],
+      to: '/stock/onhand?sort=qty_on_hand',
+      tone: k.low_count + k.out_count ? 'warning' as const : 'success' as const
+    }
   ]
 })
 /** The card shows the first few; the modal lists every item. */
@@ -60,25 +72,49 @@ const attentionOpen = ref(false)
     </p>
 
     <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-      <NuxtLink
+      <!-- The label's link covers the whole card, so a card can hold more links above it. -->
+      <div
         v-for="kpi in kpis"
         :key="kpi.label"
-        :to="kpi.to"
-        class="@container flex min-h-32 flex-col gap-1.5 rounded-2xl bg-default p-4 ring sm:p-5 ring-line hover:ring-secondary-500"
+        class="@container relative flex min-h-32 flex-col gap-1.5 rounded-2xl bg-default p-4 ring sm:p-5 ring-line hover:ring-secondary-500"
       >
         <span class="mb-1 flex gap-2.5 max-sm:flex-col sm:items-center">
           <UiStatIcon
             :name="kpi.icon"
             :tone="kpi.tone"
           />
-          <span class="text-[15px] font-semibold text-muted">{{ kpi.label }}</span>
+          <NuxtLink
+            :to="kpi.to"
+            class="text-[15px] font-semibold text-muted outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-secondary-500"
+          >{{ kpi.label }}</NuxtLink>
         </span>
         <span class="font-display text-lg font-extrabold @[200px]:text-3xl">{{ kpi.value }}</span>
         <span
           class="text-sm"
           :class="{ 'text-success': kpi.tone === 'success', 'text-warning': kpi.tone === 'warning', 'text-muted': kpi.tone === 'default' }"
-        >{{ kpi.sub }}</span>
-      </NuxtLink>
+        >
+          <span
+            v-if="kpi.links"
+            class="-my-3 flex flex-wrap gap-x-4"
+          >
+            <template
+              v-for="link in kpi.links"
+              :key="link.label"
+            >
+              <NuxtLink
+                v-if="link.to"
+                :to="link.to"
+                class="relative z-10 inline-flex min-h-11 items-center rounded-md underline underline-offset-4 hover:text-highlighted focus-visible:outline-2 focus-visible:outline-secondary-500"
+              >{{ link.label }}</NuxtLink>
+              <span
+                v-else
+                class="inline-flex min-h-11 items-center"
+              >{{ link.label }}</span>
+            </template>
+          </span>
+          <template v-else>{{ kpi.sub }}</template>
+        </span>
+      </div>
     </div>
 
     <div class="grid gap-4 xl:grid-cols-[2fr_1fr]">
