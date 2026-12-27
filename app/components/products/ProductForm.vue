@@ -1,21 +1,48 @@
 <script setup lang="ts">
-import type { Product, Unit } from '~/types/api'
+import type { Brand, Product, Unit } from '~/types/api'
 
-const emit = defineEmits<{ created: [product: Product], cancel: [] }>()
+/**
+ * Add a product, or edit one when `product` is given. Editing leaves out the price (changed in
+ * ProductDetail, where it is logged), the stock (Stock → Adjust) and the SKU.
+ */
+const props = defineProps<{ product?: Product }>()
+const emit = defineEmits<{ saved: [product: Product], cancel: [] }>()
 
 const api = useApi()
 const toast = useToast()
-const { categories, suppliers } = useCatalog()
+const { categories, brands, suppliers, reloadBrands } = useCatalog()
 
 const form = reactive({
-  sku: '', name: '', category_id: undefined as number | undefined, preferred_supplier_id: undefined as number | undefined,
-  unit: 'piece' as Unit, price: '', average_cost: '', min_price: '', barcode: '', is_decimal_qty: false,
-  reorder_level: undefined as number | undefined, max_stock: undefined as number | undefined, opening_qty: undefined as number | undefined
+  sku: props.product?.sku ?? '',
+  name: props.product?.name ?? '',
+  category_id: props.product?.category_id,
+  brand_id: props.product?.brand_id ?? undefined,
+  preferred_supplier_id: props.product?.preferred_supplier_id ?? undefined,
+  unit: props.product?.unit ?? 'piece' as Unit,
+  barcode: props.product?.barcode ?? '',
+  is_decimal_qty: props.product?.is_decimal_qty ?? false,
+  reorder_level: props.product?.reorder_level,
+  max_stock: props.product?.max_stock,
+  price: '',
+  average_cost: '',
+  min_price: '',
+  opening_qty: undefined as number | undefined
 })
 const { busy: saving, error, run } = useAction()
+const { busy: addingBrand, run: runBrand } = useAction({ toastErrors: true })
+const brandOpen = ref(false)
+const brandTerm = ref('')
 
 const categoryItems = computed(() => categories.value.map(c => ({ label: c.name, value: c.id })))
-const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, value: s.id })))
+const brandItems = computed(() => brandPickerItems(brands.value, categories.value.find(c => c.id === form.category_id)))
+const canAddBrand = computed(() => !!brandTerm.value.trim() && !findBrand(brandTerm.value))
+const supplierItems = computed(() => {
+  // The list has active suppliers only: keep showing the product's own one after it is turned off.
+  const current = props.product?.preferred_supplier
+  const all = current && !suppliers.value.some(s => s.id === current.id) ? [...suppliers.value, current] : suppliers.value
+
+  return all.map(s => ({ label: s.name, value: s.id }))
+})
 const { options, label } = useLookups()
 const unitName = computed(() => label('units', form.unit))
 const qtyStep = computed(() => form.is_decimal_qty ? 0.5 : 1)
@@ -45,26 +72,60 @@ const live = computed(() => {
   }
 })
 
+function findBrand(name: string): Brand | undefined {
+  const wanted = name.trim().toLowerCase()
+
+  return brands.value.find(brand => brand.name.toLowerCase() === wanted)
+}
+
+/** "Create …" in the brand picker, put in the product's category. The list is reloaded even when it fails: someone else may have just added it. */
+async function addBrand(term: string) {
+  const added = await runBrand(() => api.post<Brand>('/brands', { name: term.trim(), category_ids: form.category_id ? [form.category_id] : [] }))
+  await runBrand(reloadBrands)
+  const brand = added ?? findBrand(term)
+  if (brand) {
+    form.brand_id = brand.id
+    brandTerm.value = ''
+    brandOpen.value = false
+  }
+}
+
 function numberOrNull(value: string): number | null {
   return value === '' ? null : Number.parseFloat(value)
 }
 
 async function save() {
-  const product = await run(() => api.post<Product>('/products', {
-    ...form,
-    price: numberOrNull(form.price),
-    average_cost: numberOrNull(form.average_cost),
-    min_price: numberOrNull(form.min_price),
-    reorder_level: form.reorder_level ?? null,
-    max_stock: form.max_stock ?? null,
-    opening_qty: form.opening_qty ?? null,
-    barcode: form.barcode || null
-  }))
-  if (product) {
+  // Cleared pickers hold `undefined`, which JSON leaves out: the server needs `null` to clear them.
+  const details = {
+    name: form.name,
+    category_id: form.category_id ?? null,
+    brand_id: form.brand_id ?? null,
+    preferred_supplier_id: form.preferred_supplier_id ?? null,
+    unit: form.unit,
+    barcode: form.barcode || null,
+    is_decimal_qty: form.is_decimal_qty,
+    reorder_level: form.reorder_level ?? 0,
+    max_stock: form.max_stock ?? 0
+  }
+  const current = props.product
+  const product = await run(() => current
+    ? api.patch<Product>(`/products/${current.id}`, details)
+    : api.post<Product>('/products', {
+        ...details,
+        sku: form.sku,
+        price: numberOrNull(form.price),
+        average_cost: numberOrNull(form.average_cost),
+        min_price: numberOrNull(form.min_price),
+        opening_qty: form.opening_qty ?? null
+      }))
+  if (product && current) {
+    toast.add({ title: `${product.sku} saved`, color: 'success', icon: 'i-lucide-check' })
+    emit('saved', product)
+  } else if (product) {
     const stockNote = product.qty_on_hand ? 'Opening stock posted.' : 'Add opening stock from Stock → Adjust.'
     const barcodeNote = form.barcode ? '' : ` Barcode ${product.barcode} assigned; print a label from the product.`
     toast.add({ title: `${product.sku} created`, description: stockNote + barcodeNote, color: 'success', icon: 'i-lucide-check' })
-    emit('created', product)
+    emit('saved', product)
   } else if (error.value) {
     toast.add({ title: 'Fix the highlighted fields', description: error.value.message, color: 'error', icon: 'i-lucide-circle-alert' })
   }
@@ -80,20 +141,21 @@ async function save() {
     <div class="grid grid-cols-2 items-end gap-3">
       <UiField
         label="SKU"
-        required
-        info="Letters, numbers and dashes."
+        :required="!product"
+        :info="product ? 'Fixed once the product is created.' : 'Letters, numbers and dashes.'"
         :error="error?.field('sku')"
       >
         <UInput
           v-model="form.sku"
           class="w-full uppercase"
-          autofocus
+          :disabled="!!product"
+          :autofocus="!product"
         />
       </UiField>
       <UiField
         label="Barcode"
         hint="optional"
-        info="Scan the maker's barcode, or leave blank to get one."
+        :info="product ? 'Scan the maker\'s barcode. Blank removes it.' : 'Scan the maker\'s barcode, or leave blank to get one.'"
         :error="error?.field('barcode')"
       >
         <UInput
@@ -110,6 +172,7 @@ async function save() {
       <UInput
         v-model="form.name"
         class="w-full"
+        :autofocus="!!product"
       />
     </UFormField>
     <div class="grid grid-cols-2 items-end gap-3">
@@ -137,11 +200,35 @@ async function save() {
         />
       </UFormField>
     </div>
+    <UiField
+      label="Brand"
+      hint="optional"
+      info="Brands of the chosen category come first. If yours isn't listed yet, type its name to create it."
+      :error="error?.field('brand_id')"
+    >
+      <USelectMenu
+        v-model="form.brand_id"
+        v-model:open="brandOpen"
+        v-model:search-term="brandTerm"
+        :items="brandItems"
+        value-key="value"
+        placeholder="No brand"
+        :search-input="{ placeholder: 'Find or type a new brand', maxlength: 120 }"
+        :create-item="canAddBrand ? 'always' : false"
+        :loading="addingBrand"
+        clear
+        class="w-full"
+        @create="addBrand"
+      />
+    </UiField>
     <UCheckbox
       v-model="form.is_decimal_qty"
       label="Sold in fractions (wire per meter, nails per kilo)"
     />
-    <div class="grid grid-cols-2 items-end gap-3 sm:grid-cols-3">
+    <div
+      v-if="!product"
+      class="grid grid-cols-2 items-end gap-3 sm:grid-cols-3"
+    >
       <UFormField
         label="Selling price"
         required
@@ -178,7 +265,10 @@ async function save() {
         />
       </UiField>
     </div>
-    <div class="flex flex-col gap-2 rounded-xl bg-sand p-3">
+    <div
+      v-if="!product"
+      class="flex flex-col gap-2 rounded-xl bg-sand p-3"
+    >
       <div class="grid grid-cols-3 gap-2">
         <div
           v-for="row in live.rows"
@@ -202,7 +292,10 @@ async function save() {
         {{ live.note }}
       </p>
     </div>
-    <div class="grid grid-cols-2 items-end gap-3 sm:grid-cols-3">
+    <div
+      class="grid grid-cols-2 items-end gap-3"
+      :class="product ? '' : 'sm:grid-cols-3'"
+    >
       <UiField
         :label="`Reorder at (${unitName})`"
         info="Marked Low and suggested for ordering when available stock drops below this."
@@ -232,6 +325,7 @@ async function save() {
         />
       </UiField>
       <UiField
+        v-if="!product"
         :label="`Opening stock (${unitName})`"
         class="max-sm:col-span-2"
         info="What's on the shelf now. Posted once as an opening balance."
@@ -251,11 +345,15 @@ async function save() {
       v-if="supplierItems.length"
       label="Usual supplier"
       hint="optional"
+      :error="error?.field('preferred_supplier_id')"
     >
-      <USelect
+      <USelectMenu
         v-model="form.preferred_supplier_id"
         :items="supplierItems"
+        value-key="value"
         placeholder="None"
+        :search-input="{ placeholder: 'Find supplier' }"
+        clear
         class="w-full"
       />
     </UFormField>
@@ -268,7 +366,7 @@ async function save() {
       />
       <UButton
         type="submit"
-        label="Create product"
+        :label="product ? 'Save product' : 'Create product'"
         color="primary"
         :loading="saving"
       />

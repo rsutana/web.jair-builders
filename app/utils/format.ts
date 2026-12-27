@@ -56,3 +56,8 @@ export function when(iso: string | null | undefined, now: Date = new Date()): st
 export function shortDate(iso: string | null | undefined): string {
   return iso ? dateFormatter.format(new Date(iso)) : '—'
 }
+
+/** "1 product", "3 products". */
+export function productCount(count: number | undefined): string {
+  return `${count ?? 0} ${count === 1 ? 'product' : 'products'}`
+}

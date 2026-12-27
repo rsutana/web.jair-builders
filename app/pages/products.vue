@@ -7,40 +7,44 @@ definePageMeta({ permission: 'manage-products' })
 
 const api = useApi()
 const route = useRoute()
-const { categories, load: loadCatalog } = useCatalog()
+const { categories, brands, load: loadCatalog } = useCatalog()
 const search = ref('')
 const debouncedSearch = refDebounced(search, 250)
 const page = ref(1)
 const selected = ref<Product | null>(null)
-const panel = ref<'detail' | 'add' | null>(null)
+const panel = ref<'detail' | 'add' | 'edit' | null>(null)
 const importOpen = ref(false)
 
-// The filters live in the URL (?filter=&category=) so refresh, back and bookmarks work; an unknown value means all.
+// The filters live in the URL (?filter=&category=&brand=) so refresh, back and bookmarks work; an unknown value means all.
 const filter = computed(() => ['low', 'out', 'nocost'].find(value => value === route.query.filter) ?? 'all')
 const category = computed(() => categories.value.find(({ id }) => String(id) === route.query.category)?.id)
+const brand = computed(() => brands.value.find(({ id }) => String(id) === route.query.brand)?.id)
+const brandItems = computed(() => brands.value.map(({ id, name }) => ({ value: id, label: name })))
 
-watch([debouncedSearch, filter, category], () => {
+watch([debouncedSearch, filter, category, brand], () => {
   page.value = 1
 })
 
-// Before the product list: a category in the URL is checked against the catalog.
+// Before the product list: a category or brand in the URL is checked against the catalog.
 await loadCatalog()
 
 const { data, status, refresh } = await useAsyncData('products', () => api.get<Paginated<Product> & { meta: ProductListMeta }>('/products', {
   search: debouncedSearch.value || undefined,
   filter: filter.value,
   category_id: category.value,
+  brand_id: brand.value,
   page: page.value,
   per_page: 50
-}), { watch: [debouncedSearch, filter, category, page] })
+}), { watch: [debouncedSearch, filter, category, brand, page] })
 
 const counts = computed(() => data.value?.meta.counts)
 
-function filterLink(query: { filter?: string, category?: number }) {
-  return { path: '/products', query }
+/** The current filters with some changed; `undefined` drops one. */
+function filterLink(change: { filter?: string, category?: number, brand?: number }) {
+  return { path: '/products', query: { filter: filter.value === 'all' ? undefined : filter.value, category: category.value, brand: brand.value, ...change } }
 }
 
-/** Two choices that work together: each link changes its own and keeps the other. */
+/** Choices that work together, also with the brand: each link changes its own and keeps the others. */
 const groups = computed<SideNavGroup[]>(() => [
   {
     label: 'Products',
@@ -50,7 +54,7 @@ const groups = computed<SideNavGroup[]>(() => [
       { value: 'low', label: 'Low stock', icon: 'i-lucide-triangle-alert', count: counts.value?.low },
       { value: 'out', label: 'Out of stock', icon: 'i-lucide-circle-x', count: counts.value?.out },
       { value: 'nocost', label: 'No cost yet', icon: 'i-lucide-circle-dollar-sign', count: counts.value?.nocost }
-    ].map(item => ({ ...item, to: filterLink({ filter: item.value === 'all' ? undefined : item.value, category: category.value }) }))
+    ].map(item => ({ ...item, to: filterLink({ filter: item.value === 'all' ? undefined : item.value }) }))
   },
   {
     label: 'Category',
@@ -59,7 +63,7 @@ const groups = computed<SideNavGroup[]>(() => [
       value: String(id ?? 'all'),
       label: name,
       icon: icon ?? DEFAULT_CATEGORY_ICON,
-      to: filterLink({ filter: filter.value === 'all' ? undefined : filter.value, category: id })
+      to: filterLink({ category: id })
     }))
   }
 ])
@@ -86,6 +90,7 @@ function open(_event: Event, row: TableRow<Product>) {
 
 function onUpdated(product: Product) {
   selected.value = product
+  panel.value = 'detail'
   refresh()
 }
 
@@ -93,10 +98,20 @@ async function onCreated(product: Product) {
   search.value = ''
   selected.value = product
   panel.value = 'detail'
-  await navigateTo(filterLink({}))
+  await navigateTo('/products')
   refresh()
 }
 
+const panelText = computed(() => {
+  const product = selected.value
+
+  return panel.value === 'add'
+    ? { title: 'Add product', description: 'SKU, name and a selling price are required.' }
+    : {
+        title: panel.value === 'edit' ? `Edit ${product?.name}` : product?.name,
+        description: [product?.sku, product?.brand?.name, product?.category?.name].filter(Boolean).join(' · ')
+      }
+})
 const slideoverOpen = useOpenWhile(panel)
 
 function availableClass(product: Product): string {
@@ -129,13 +144,28 @@ function availableClass(product: Product): string {
       />
 
       <div class="flex min-w-0 flex-col gap-4">
-        <UInput
-          v-model="search"
-          icon="i-lucide-search"
-          placeholder="Search name, SKU or scan barcode"
-          class="w-full sm:max-w-sm"
-          aria-label="Search products"
-        />
+        <div class="flex flex-col gap-3 sm:flex-row">
+          <UInput
+            v-model="search"
+            icon="i-lucide-search"
+            placeholder="Search name, brand, SKU or scan barcode"
+            class="w-full sm:max-w-sm"
+            aria-label="Search products"
+          />
+          <USelectMenu
+            v-if="brandItems.length"
+            :model-value="brand"
+            :items="brandItems"
+            value-key="value"
+            icon="i-lucide-badge-check"
+            placeholder="All brands"
+            :search-input="{ placeholder: 'Find brand' }"
+            clear
+            class="w-full sm:w-56"
+            aria-label="Filter by brand"
+            @update:model-value="id => navigateTo(filterLink({ brand: id ?? undefined }))"
+          />
+        </div>
 
         <!-- Replaces the table: inside it the box would sit in another box. -->
         <UEmpty
@@ -159,7 +189,7 @@ function availableClass(product: Product): string {
             <template #name-cell="{ row }">
               <div class="flex flex-col">
                 <span class="font-semibold whitespace-normal text-highlighted">{{ row.original.name }}</span>
-                <span class="text-sm whitespace-normal text-muted">{{ row.original.sku }}<span class="2xl:hidden"> · {{ row.original.category?.name }}</span></span>
+                <span class="text-sm whitespace-normal text-muted">{{ row.original.sku }}<template v-if="row.original.brand"> · {{ row.original.brand.name }}</template><span class="2xl:hidden"> · {{ row.original.category?.name }}</span></span>
               </div>
             </template>
             <template #category-cell="{ row }">
@@ -201,20 +231,27 @@ function availableClass(product: Product): string {
 
     <USlideover
       v-model:open="slideoverOpen"
-      :title="panel === 'add' ? 'Add product' : selected?.name"
-      :description="panel === 'add' ? 'SKU, name and a selling price are required.' : `${selected?.sku} · ${selected?.category?.name ?? ''}`"
+      :title="panelText.title"
+      :description="panelText.description"
       :ui="{ content: 'max-w-xl', body: 'bg-concrete' }"
     >
       <template #body>
         <ProductsProductForm
           v-if="panel === 'add'"
-          @created="onCreated"
+          @saved="onCreated"
           @cancel="panel = null"
+        />
+        <ProductsProductForm
+          v-else-if="panel === 'edit' && selected"
+          :product="selected"
+          @saved="onUpdated"
+          @cancel="panel = 'detail'"
         />
         <ProductsProductDetail
           v-else-if="selected"
           :product="selected"
           @updated="onUpdated"
+          @edit="panel = 'edit'"
         />
       </template>
     </USlideover>

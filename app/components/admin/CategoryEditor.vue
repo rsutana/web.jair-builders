@@ -6,20 +6,19 @@ import type { Category } from '~/types/api'
  * Product categories: name, icon and display order, as used by the product form, the Products side
  * panel and the POS filter. A category that still has products can't be deleted.
  */
-const api = useApi()
-const toast = useToast()
 const { categories, reloadCategories } = useCatalog()
-const editing = ref<Category | 'new' | null>(null)
-const removing = ref<Category | null>(null)
-const editorOpen = useOpenWhile(editing)
-const removeOpen = useOpenWhile(removing)
-const form = reactive({ name: '', icon: DEFAULT_CATEGORY_ICON, sort_order: null as number | null })
-const { busy: loading, run: runLoad } = useAction({ toastErrors: true })
-const { busy: saving, error, run: runSave } = useAction()
-const { busy: deleting, run: runRemove } = useAction({ toastErrors: true })
+const { form, editing, removing, editorOpen, removeOpen, loading, saving, deleting, error, refresh, edit, save, remove } = useRecordEditor({
+  path: '/categories',
+  toForm: (category: Category | null) => ({
+    name: category?.name ?? '',
+    icon: category?.icon ?? DEFAULT_CATEGORY_ICON,
+    sort_order: category?.sort_order ?? null
+  }),
+  reload: reloadCategories
+})
 
 // Always fetched: the product counts change while the app is open.
-onMounted(() => runLoad(reloadCategories))
+onMounted(refresh)
 
 const columns: TableColumn<Category>[] = [
   { accessorKey: 'name', header: 'Category', meta: mainColumn },
@@ -30,39 +29,6 @@ const columns: TableColumn<Category>[] = [
 
 /** The category as its POS filter button. */
 const preview = computed(() => [{ value: 'preview', label: form.name.trim() || 'Category name', icon: form.icon }])
-
-function productCount(category: Category): string {
-  return `${category.product_count ?? 0} ${category.product_count === 1 ? 'product' : 'products'}`
-}
-
-function edit(category: Category | null) {
-  error.value = null
-  Object.assign(form, { name: category?.name ?? '', icon: category?.icon ?? DEFAULT_CATEGORY_ICON, sort_order: category?.sort_order ?? null })
-  editing.value = category ?? 'new'
-}
-
-async function save() {
-  const category = editing.value
-  if (!category) return
-  const body = { ...form, sort_order: form.sort_order ?? null }
-  const saved = await runSave(() => category === 'new' ? api.post<Category>('/categories', body) : api.patch<Category>(`/categories/${category.id}`, body))
-  if (saved) {
-    toast.add({ title: category === 'new' ? `${saved.name} added` : `${saved.name} saved`, color: 'success', icon: 'i-lucide-check' })
-    editing.value = null
-    await runLoad(reloadCategories)
-  }
-}
-
-async function remove() {
-  const category = removing.value
-  if (!category) return
-  await runRemove(async () => {
-    await api.del(`/categories/${category.id}`)
-    toast.add({ title: `${category.name} deleted`, color: 'neutral' })
-    removing.value = null
-  })
-  await runLoad(reloadCategories)
-}
 </script>
 
 <template>
@@ -89,7 +55,7 @@ async function remove() {
             <UiStatIcon :name="row.original.icon ?? DEFAULT_CATEGORY_ICON" />
             <div class="flex flex-col">
               <span class="font-semibold whitespace-normal text-highlighted">{{ row.original.name }}</span>
-              <span class="text-sm text-muted md:hidden">{{ productCount(row.original) }}</span>
+              <span class="text-sm text-muted md:hidden">{{ productCount(row.original.product_count) }}</span>
             </div>
           </div>
         </template>
@@ -206,7 +172,7 @@ async function remove() {
     <UModal
       v-model:open="removeOpen"
       :title="removing?.product_count ? `${removing.name} can’t be deleted yet` : `Delete ${removing?.name}?`"
-      :description="removing?.product_count ? `It still has ${productCount(removing)} (inactive ones count too), and every product needs a category.` : 'It disappears from the product form and the POS filter.'"
+      :description="removing?.product_count ? `It still has ${productCount(removing.product_count)} (inactive ones count too), and every product needs a category.` : 'It disappears from the product form and the POS filter.'"
     >
       <template #footer>
         <div class="flex w-full justify-end gap-2">

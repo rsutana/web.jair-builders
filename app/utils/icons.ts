@@ -15,6 +15,9 @@ export const CATEGORY_ICON_ITEMS = [
 /** Shown for a category without an icon of its own. */
 export const DEFAULT_CATEGORY_ICON = 'i-lucide-tag'
 
+/** For the group of things without a category. */
+export const NO_CATEGORY_ICON = 'i-lucide-circle-dashed'
+
 function toIconItem(name: string) {
   return { value: `i-lucide-${name}`, label: name.replaceAll('-', ' '), icon: `i-lucide-${name}` }
 }

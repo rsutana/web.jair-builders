@@ -54,7 +54,7 @@ async function upload() {
           v-model="file"
           accept=".csv,text/csv"
           label="Drop the CSV here"
-          description="Columns: sku, name, category, unit, price, cost, min_price, reorder_level, max_stock, barcode, is_decimal_qty, opening_qty"
+          description="Columns: sku, name, category, brand, unit, price, cost, min_price, reorder_level, max_stock, barcode, is_decimal_qty, opening_qty"
           class="min-h-40 w-full"
         />
         <UAlert

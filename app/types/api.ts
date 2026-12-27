@@ -84,6 +84,14 @@ export interface Category {
   product_count?: number
 }
 
+export interface Brand {
+  id: number
+  name: string
+  category_ids: number[]
+  /** Only in `GET /brands`. */
+  product_count?: number
+}
+
 export interface Supplier {
   id: number
   name: string
@@ -111,6 +119,8 @@ export interface Product {
   name: string
   category?: Category
   category_id: number
+  brand?: { id: number, name: string } | null
+  brand_id: number | null
   preferred_supplier?: { id: number, name: string } | null
   preferred_supplier_id: number | null
   unit: Unit

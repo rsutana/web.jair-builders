@@ -2,7 +2,7 @@
 import type { ActionResult, Product } from '~/types/api'
 
 const props = defineProps<{ product: Product }>()
-const emit = defineEmits<{ updated: [product: Product] }>()
+const emit = defineEmits<{ updated: [product: Product], edit: [] }>()
 
 const api = useApi()
 const toast = useToast()
@@ -83,6 +83,15 @@ async function save() {
 
 <template>
   <div class="flex flex-col gap-5">
+    <UButton
+      v-if="auth.can('manage-products')"
+      label="Edit details"
+      icon="i-lucide-pencil"
+      color="secondary"
+      variant="outline"
+      class="self-end"
+      @click="emit('edit')"
+    />
     <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
       <div
         v-for="tile in stock"

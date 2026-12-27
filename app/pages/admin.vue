@@ -50,6 +50,7 @@ const { sections, tab } = useTabSections([
     { value: 'rules', label: 'Counter rules', icon: 'i-lucide-sliders-horizontal' },
     { value: 'business', label: 'Business and tax', icon: 'i-lucide-building-2' },
     { value: 'categories', label: 'Product categories', icon: 'i-lucide-tags' },
+    { value: 'brands', label: 'Brands', icon: 'i-lucide-badge-check' },
     {
       value: 'lists',
       label: 'Lists',
@@ -256,6 +257,8 @@ async function startExport() {
         />
 
         <AdminCategoryEditor v-else-if="tab === 'categories'" />
+
+        <AdminBrandEditor v-else-if="tab === 'brands'" />
 
         <template v-else-if="tab === 'lists' && lookups">
           <p class="text-muted">

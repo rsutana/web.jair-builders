@@ -48,6 +48,7 @@ Every screen works from 360px wide; the counter (1366×768) is the main layout, 
 - **All option lists come from `useLookups()`** (`GET /lookups`, loaded by the auth middleware): `options('units')`, `options('payment-methods', r => r.is_pos)`, `label('payment-methods', code)`, `find(...)`, `tiles('adjustment-reasons')`. Never hardcode units, methods, reasons, statuses or types; drive behavior from row flags (`behavior`, `min_reference_length`, `reference_label`, `is_pin_required`, `allows_decimal`). Codes are plain `string`s in `types/api.ts`.
 - Admin → **Roles** (`AdminRoleEditor`, `/roles`) and **Lists** (`AdminListEditor`, generic editor for every lookup via `/lookups/{list}`); PIN rules toggle `authorization-actions` rows directly.
 - Admin → **Product categories** (`AdminCategoryEditor`, `/categories`): table + slideover for add/edit. A category's `icon` shows on the POS filter and the Products side panel; fall back to `DEFAULT_CATEGORY_ICON`. Icon choices for pickers live in `utils/icons.ts` (`ICON_ITEMS`, `CATEGORY_ICON_ITEMS`).
+- Admin → **Brands** (`AdminBrandEditor`, `/brands`): one table with a heading row per category (`utils/brands.ts` `groupBrands()`), with search, category filter and A–Z/Z–A on the name. A brand sits under each of its categories, those without one last. The product form's picker lists the chosen category's brands first (`brandPickerItems()`) and can create a brand, which gets that category. `ProductsProductForm` adds a product, or edits one when given `product` (no SKU, price or stock there: price changes stay in `ProductsProductDetail`, where they are logged).
 - `AppOwnerPinModal`: lists `RequiredAuthorization`s, reason chips (or `preset-reason`), 4-dot PIN pad; one PIN posts one `POST /authorizations` per requirement and emits the granted authorizations. `utils/authorizations.ts` `uncovered()` mirrors the server matcher for UX.
 - POS cart lives in `stores/pos.ts`: every change is re-quoted by the server; a change needing the PIN stays `pending` and rolls back on cancel. Sales are posted with an `Idempotency-Key` generated when the pay sheet opens.
 - Print views: `/print/receipt/:id` (80 mm, `?reprint=1`), `/print/invoice/:id` (A4), `/print/statement/:id` and `/print/label/:id` (50 × 30 mm barcode stickers, copies picked on the page, no auto-print) open in a new window via `usePrintWindow()` and call `window.print()`.
@@ -62,13 +63,14 @@ Logic used by 2+ pages/components lives here; pages and components keep only wir
 | `useApi()` | every API call (see above) |
 | `useAction({ toastErrors? })` | any async button/form action → `{ busy, error, run }`. `run(fn)` resolves to the result or `undefined` on failure; `error` is an `ApiError` for `UFormField :error="error?.field('x')"`. `toastErrors: true` shows the message as a toast instead (row actions, toggles). Extra failure handling: check `error.value` after `await run(...)`. **No hand-rolled `busy` / `try…catch…finally` in `.vue` files.** |
 | `useOpenWhile(ref)` | `v-model:open` for a modal/slideover shown while `ref` holds a value; closing clears it |
+| `useRecordEditor({ path, toForm, reload })` | add / edit / delete of a small admin table (categories, brands) → `{ form, editing, removing, editorOpen, removeOpen, loading, saving, deleting, error, refresh, edit, save, remove }`; empty fields are sent as `null` |
 | `useProductSearch(perPage = 8)` | product type-ahead → `{ term, results, clear }` (PO form, receiving) |
 | `usePrintWindow()` | `receipt(id, { reprint })`, `invoice(id)`, `statement(id)`, `label(id)` pop-ups |
 | `usePrintableSale()` | print pages: load sale + business details, then `window.print()` |
 | `useSectionScroll(root, ids, target)` | long page with a `UiSideNav` sub-menu: scrolls the panel body to the section in the URL (`/admin?tab=lists&list=units`; never `#hash` or `scrollIntoView`, they shift the app shell) → `{ current, jump }`, `current` follows the user's scrolling |
 | `useTabSections(groups)` | page sections for `UiSideNav`, open one kept in `?tab=` → `{ sections, tab }`; unknown tab opens the first |
 | `useLookups()` | option lists (`options`, `label`, `find`, `rows`) |
-| `useCatalog()` | categories + suppliers, cached per session; `reloadCategories()` after a category changes |
+| `useCatalog()` | categories, brands + suppliers, cached per session; `reloadCategories()` / `reloadBrands()` after one changes |
 | `useStoreSettings()` | `GET /store` (business details, counter rules), cached |
 | `useNavigation()` / `useNavBadges()` | sidebar items + badge counts |
 
@@ -76,7 +78,7 @@ List searches use VueUse `refDebounced(search, 250)` directly (no wrapper).
 
 ## Screens
 
-`/login`, `/forgot-password`, `/reset-password`, `/account/password` (auth layout) · `/pos`, `/sales` (counter layout) · `/dashboard`, `/products?filter=low|out|nocost&category=<id>`, `/stock?tab=onhand|damaged|ledger`, `/purchasing`, `/purchasing/receive/:id|direct`, `/customers`, `/reports/:report`, `/admin?tab=users|roles|rules|business|categories|lists|backups` (`&list=units` etc. scrolls to one list) (back office) · `/print/receipt/:id`, `/print/invoice/:id`, `/print/statement/:id`, `/print/label/:id`.
+`/login`, `/forgot-password`, `/reset-password`, `/account/password` (auth layout) · `/pos`, `/sales` (counter layout) · `/dashboard`, `/products?filter=low|out|nocost&category=<id>&brand=<id>`, `/stock?tab=onhand|damaged|ledger`, `/purchasing`, `/purchasing/receive/:id|direct`, `/customers`, `/reports/:report`, `/admin?tab=users|roles|rules|business|categories|brands|lists|backups` (`&list=units` etc. scrolls to one list) (back office) · `/print/receipt/:id`, `/print/invoice/:id`, `/print/statement/:id`, `/print/label/:id`.
 Reports render generically from the API's `columns[].type` via `utils/report-format.ts` `formatCell()`; KPI icons come from the API (`kpis[].icon`). Sidebar badges come from `GET /nav-counts` (`useNavBadges()`).
 
 ## Conventions

@@ -66,7 +66,7 @@ const shown = computed(() => {
 
   return products.value.filter(product =>
     (category.value === 'all' || product.category_id === category.value)
-    && (!term || product.name.toLowerCase().includes(term) || product.sku.toLowerCase().includes(term) || product.barcode === term))
+    && (!term || product.name.toLowerCase().includes(term) || product.sku.toLowerCase().includes(term) || product.brand?.name.toLowerCase().includes(term) || product.barcode === term))
 })
 
 function tile(product: Product) {
@@ -177,7 +177,7 @@ const overrideReasons = ['Bulk or regular buyer', 'Price match', 'Damaged packag
         <UInput
           v-model="search"
           icon="i-lucide-scan-barcode"
-          placeholder="Scan a barcode or type a name or SKU, then Enter"
+          placeholder="Scan a barcode or type a name, brand or SKU, then Enter"
           size="xl"
           class="w-full"
           :ui="{ base: 'h-14 text-lg' }"
@@ -207,10 +207,16 @@ const overrideReasons = ['Bulk or regular buyer', 'Price match', 'Damaged packag
               type="button"
               class="flex min-h-32 flex-col justify-between gap-2 rounded-2xl border border-line p-3 text-left transition-colors hover:border-secondary-500 active:bg-secondary-100"
               :class="tile(product).out ? 'bg-sand' : 'bg-default'"
-              :aria-label="`Add ${product.name}, ${peso(product.price)} per ${product.unit}`"
+              :aria-label="`Add ${product.name}${product.brand ? ` by ${product.brand.name}` : ''}, ${peso(product.price)} per ${product.unit}`"
               @click="tap(product)"
             >
-              <span class="line-clamp-2 text-[15px] leading-snug font-semibold">{{ product.name }}</span>
+              <span class="flex flex-col gap-0.5">
+                <span class="line-clamp-2 text-[15px] leading-snug font-semibold">{{ product.name }}</span>
+                <span
+                  v-if="product.brand"
+                  class="line-clamp-1 text-sm text-muted"
+                >{{ product.brand.name }}</span>
+              </span>
               <span class="flex flex-col gap-1.5">
                 <span class="font-display text-lg font-bold">{{ peso(product.price) }} <span class="text-sm font-normal text-muted">/ {{ product.unit }}</span></span>
                 <UBadge
