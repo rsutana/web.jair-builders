@@ -27,10 +27,9 @@ async function submit() {
     if (isPin.value) {
       await auth.loginWithPin(form.mobile.trim(), form.pin, form.remember)
     } else {
-      await auth.login(form.login.trim(), form.password, form.remember)
+      await auth.login(form.login.trim(), form.password)
     }
-    const redirect = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/') ? route.query.redirect : null
-    await navigateTo(redirect ?? auth.landingRoute())
+    await navigateTo(safeRedirect(route.query.redirect) ?? auth.landingRoute())
   })
   if (error.value) {
     form.password = ''
@@ -142,8 +141,9 @@ async function submit() {
     </template>
 
     <UCheckbox
+      v-if="isPin"
       v-model="form.remember"
-      label="Keep me signed in on this device"
+      label="Keep me signed in on this phone for 30 days"
       size="xl"
       class="min-h-12 items-center"
     />

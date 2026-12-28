@@ -1,25 +1,19 @@
 <script setup lang="ts">
-/** Asks before signing out. Signing out empties the counter cart, so the next person never gets it or its Owner approvals. */
+/** Asks before signing out, and warns about an unfinished sale. */
 const open = defineModel<boolean>('open', { default: false })
 
 const auth = useAuthStore()
 const pos = usePosStore()
-const toast = useToast()
-const { busy, error, run } = useAction()
+const { busy, signOut } = useSignOut()
 
 const title = computed(() => auth.user ? `Sign out ${auth.user.name}?` : 'Sign out?')
 const description = computed(() => pos.isEmpty
   ? 'The next person signs in with their own account.'
   : `The current sale has ${pos.lines.length} item(s) and will be cleared. To keep it, stay signed in and hold the sale first.`)
 
-async function signOut() {
-  await run(() => auth.logout())
+async function confirm() {
+  await signOut()
   open.value = false
-  pos.clear()
-  if (!error.value) {
-    toast.add({ title: 'Signed out', color: 'neutral' })
-  }
-  await navigateTo('/login')
 }
 </script>
 
@@ -45,7 +39,7 @@ async function signOut() {
           :color="pos.isEmpty ? 'secondary' : 'error'"
           size="xl"
           :loading="busy"
-          @click="signOut"
+          @click="confirm"
         />
       </div>
     </template>

@@ -22,14 +22,15 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return to.meta.public ? undefined : navigateTo({ path: '/login', query: to.fullPath !== '/' ? { redirect: to.fullPath } : {} })
   }
 
+  // Before anything else is loaded: the API answers nothing but the page that replaces it.
+  if (auth.user?.must_change_password) {
+    return to.path === auth.newSecretRoute ? undefined : navigateTo(auth.newSecretRoute)
+  }
+
   await useLookups().load().catch(() => null)
 
   if (to.meta.guestOnly || to.path === '/') {
     return navigateTo(auth.landingRoute())
-  }
-
-  if (auth.user?.must_change_password && to.path !== auth.newSecretRoute) {
-    return navigateTo(auth.newSecretRoute)
   }
 
   if (to.meta.permission && !auth.can(to.meta.permission)) {

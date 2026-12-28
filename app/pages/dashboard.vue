@@ -23,6 +23,7 @@ const greeting = computed(() => {
 
   return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
 })
+const seesCost = computed(() => auth.can('view-cost'))
 const max = computed(() => Math.max(1, ...(data.value?.daily.map(d => d.net) ?? [0])))
 const chartLabel = computed(() => `Net sales by day: ${(data.value?.daily ?? []).map(d => `${d.label} ${peso(d.net)}`).join(', ')}`)
 const kpis = computed(() => {
@@ -33,8 +34,8 @@ const kpis = computed(() => {
   // Same icons as the reports they open.
   return [
     { label: 'Net sales', icon: 'i-lucide-receipt-text', value: peso(k.net_sales), sub: `${k.sales_count} sales · after discounts and returns`, to: '/reports/sales-summary', tone: 'default' as const },
-    { label: 'Gross profit', icon: 'i-lucide-trending-up', value: peso(k.gross_profit), sub: `${percent(k.margin_pct)} gross margin · before expenses`, to: '/reports/gross-profit', tone: 'success' as const },
-    { label: 'Inventory value', icon: 'i-lucide-warehouse', value: peso(k.inventory_value), sub: `At moving average cost · ${k.product_count} products`, to: '/reports/inventory-valuation', tone: 'default' as const },
+    { label: 'Gross profit', icon: 'i-lucide-trending-up', value: peso(k.gross_profit), needsCost: true, sub: `${percent(k.margin_pct)} gross margin · before expenses`, to: '/reports/gross-profit', tone: 'success' as const },
+    { label: 'Inventory value', icon: 'i-lucide-warehouse', value: peso(k.inventory_value), needsCost: true, sub: `At moving average cost · ${k.product_count} products`, to: '/reports/inventory-valuation', tone: 'default' as const },
     {
       label: 'Low or out of stock',
       icon: 'i-lucide-package-minus',
@@ -48,7 +49,7 @@ const kpis = computed(() => {
       to: '/stock/onhand?sort=qty_on_hand',
       tone: k.low_count + k.out_count ? 'warning' as const : 'success' as const
     }
-  ]
+  ].map(kpi => kpi.needsCost && !seesCost.value ? { ...kpi, to: undefined, sub: '', tone: 'default' as const } : kpi)
 })
 /** The card shows the first few; the modal lists every item. */
 const ATTENTION_SHOWN = 4
@@ -79,19 +80,29 @@ const attentionOpen = ref(false)
       <div
         v-for="kpi in kpis"
         :key="kpi.label"
-        class="@container relative flex min-h-32 flex-col gap-1.5 rounded-2xl bg-default p-4 ring sm:p-5 ring-line hover:ring-secondary-500"
+        class="@container relative flex min-h-32 flex-col gap-1.5 rounded-2xl bg-default p-4 ring sm:p-5 ring-line"
+        :class="{ 'hover:ring-secondary-500': kpi.to }"
       >
         <span class="mb-1 flex gap-2.5 max-sm:flex-col sm:items-center">
           <UiStatIcon
             :name="kpi.icon"
             :tone="kpi.tone"
           />
+          <span
+            v-if="!kpi.to"
+            class="text-[15px] font-semibold text-muted"
+          >{{ kpi.label }}</span>
           <NuxtLink
+            v-else
             :to="kpi.to"
             class="text-[15px] font-semibold text-muted outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-secondary-500"
           >{{ kpi.label }}</NuxtLink>
         </span>
-        <span class="font-display text-lg font-extrabold @[200px]:text-3xl">{{ kpi.value }}</span>
+        <UiRestricted v-if="kpi.needsCost && !seesCost" />
+        <span
+          v-else
+          class="font-display text-lg font-extrabold @[200px]:text-3xl"
+        >{{ kpi.value }}</span>
         <span
           class="text-sm"
           :class="{ 'text-success': kpi.tone === 'success', 'text-warning': kpi.tone === 'warning', 'text-muted': kpi.tone === 'default' }"
@@ -159,19 +170,19 @@ const attentionOpen = ref(false)
                 :aria-label="`Show only ${row.store}`"
                 @click="pick(row.store_id)"
               />
-              <span class="block pb-1 text-sm text-muted md:hidden">{{ row.sales }} sales · profit {{ peso(row.profit) }}<br>Stock {{ peso(row.stock_value) }}</span>
+              <span class="block pb-1 text-sm text-muted md:hidden">{{ row.sales }} sales<template v-if="seesCost"> · profit {{ peso(row.profit) }}<br>Stock {{ peso(row.stock_value) }}</template></span>
             </td>
             <td class="font-bold whitespace-nowrap">
               {{ peso(row.net) }}
             </td>
             <td class="max-md:hidden">
-              {{ peso(row.profit) }}
+              <UiRestricted>{{ peso(row.profit) }}</UiRestricted>
             </td>
             <td class="max-md:hidden">
               {{ row.sales }}
             </td>
             <td class="max-md:hidden">
-              {{ peso(row.stock_value) }}
+              <UiRestricted>{{ peso(row.stock_value) }}</UiRestricted>
             </td>
           </tr>
         </tbody>

@@ -440,7 +440,7 @@ async function startExport() {
               Export all records
             </h2>
             <p class="text-muted">
-              A .zip with every table as CSV (passwords and PINs left out). Keep a copy off this computer.
+              A .zip with every table as CSV (passwords and PINs left out). Keep a copy off this computer: files here are deleted after 7 days.
             </p>
             <div class="flex gap-2">
               <UButton
@@ -475,7 +475,7 @@ async function startExport() {
                 />
                 <UBadge
                   v-else
-                  :label="item.status"
+                  :label="item.status === 'expired' ? 'Deleted after 7 days' : item.status"
                   :color="item.status === 'failed' ? 'error' : 'neutral'"
                   variant="soft"
                 />

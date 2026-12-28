@@ -1,6 +1,6 @@
 const PIN_LENGTH = 6
 
-/** Same rule as the API's ChangePinRequest: one digit repeated, or counting up or down. */
+/** Same rule as the API's NotEasyToGuess: one digit repeated, or counting up or down. */
 export function isEasyPin(pin: string): boolean {
   return new Set(pin).size === 1 || '01234567890'.includes(pin) || '09876543210'.includes(pin)
 }

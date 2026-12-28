@@ -35,8 +35,9 @@ export const useAuthStore = defineStore('auth', () => {
     return user.value
   }
 
-  async function login(login: string, password: string, remember: boolean): Promise<User> {
-    return signIn('/login', { login, password, remember })
+  /** Never remembered: only phones stay signed in, see `loginWithPin`. */
+  async function login(login: string, password: string): Promise<User> {
+    return signIn('/login', { login, password })
   }
 
   async function loginWithPin(mobile: string, pin: string, remember: boolean): Promise<User> {
@@ -48,6 +49,8 @@ export const useAuthStore = defineStore('auth', () => {
     await api.ensureCsrf(true)
     user.value = await api.post<User>(path, body)
     loaded.value = true
+    // Roles and permissions are in there only for people who manage users: the last person's list is not this one's.
+    useLookups().lookups.value = null
 
     return user.value
   }
@@ -55,6 +58,11 @@ export const useAuthStore = defineStore('auth', () => {
   async function logout(): Promise<void> {
     try {
       await useApi().post('/logout')
+    } catch (error) {
+      // 401: the session had already ended.
+      if (toApiError(error).status !== 401) {
+        throw error
+      }
     } finally {
       clear()
     }
@@ -69,5 +77,11 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = next
   }
 
-  return { user, loaded, canApprove, isSignedIn, can, landingRoute, newSecretRoute, fetchMe, login, loginWithPin, logout, clear, setUser }
+  function requireNewSecret(): void {
+    if (user.value) {
+      user.value = { ...user.value, must_change_password: true }
+    }
+  }
+
+  return { user, loaded, canApprove, isSignedIn, can, landingRoute, newSecretRoute, fetchMe, login, loginWithPin, logout, clear, setUser, requireNewSecret }
 })

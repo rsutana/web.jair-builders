@@ -11,7 +11,8 @@ function readCookie(name: string): string | null {
 
 /**
  * The only way screens talk to the Laravel API. Sends the Sanctum session cookie and
- * XSRF header, turns every failure into an ApiError, and sends a 401 back to sign-in.
+ * XSRF header, turns every failure into an ApiError, sends a 401 back to sign-in
+ * and a temporary password or PIN to the page where it is replaced.
  * The store picked in the sidebar goes along as `store_id`; one in the query or body wins.
  */
 export function useApi() {
@@ -53,6 +54,12 @@ export function useApi() {
       if (response.status === 401 && !url.endsWith('/me') && !url.endsWith('/login') && !url.endsWith('/login/pin')) {
         useAuthStore().clear()
         navigateTo({ path: '/login', query: { redirect: useRoute().fullPath } })
+      }
+
+      if (response.status === 403 && response._data?.must_change_password) {
+        const auth = useAuthStore()
+        auth.requireNewSecret()
+        navigateTo(auth.newSecretRoute)
       }
     }
   })

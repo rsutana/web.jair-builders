@@ -581,9 +581,10 @@ export interface DashboardSummary {
   kpis: {
     net_sales: number
     sales_count: number
-    gross_profit: number
+    /** Profit and values are `null` without the permission to see costs. */
+    gross_profit: number | null
     margin_pct: number | null
-    inventory_value: number
+    inventory_value: number | null
     product_count: number
     low_count: number
     out_count: number
@@ -591,7 +592,7 @@ export interface DashboardSummary {
   daily: { date: string, label: string, net: number, is_today: boolean }[]
   attention: { tag: string, tone: 'warning' | 'error' | 'info', title: string, sub: string, link: string }[]
   /** Per store when the figures cover several. */
-  by_store: { store_id: number, store: string, sales: number, net: number, profit: number, stock_value: number }[]
+  by_store: { store_id: number, store: string, sales: number, net: number, profit: number | null, stock_value: number | null }[]
   reorder: { product_id: number, store: StoreRef | null, sku: string, name: string, unit: Unit, available: number, reorder_level: number, on_order: number }[]
   collected_today: { rows: { label: string, amount: number }[], total: number }
   top_sellers: { name: string, net: number }[]

@@ -7,3 +7,7 @@ allowBuilds:
 
 minimumReleaseAgeExclude:
   - '@nuxt/ui'
+
+# Build tools only, but every older tar has path escape advisories. Drop this once @mapbox/node-pre-gyp asks for tar 8.
+overrides:
+  tar: '^8.0.2'

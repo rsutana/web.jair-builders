@@ -7,11 +7,11 @@ Design source and phases: see `../CLAUDE.md`. Load the `nuxt-ui` skill before UI
 ## Core rule: the server decides
 
 - **Never compute what the server owns**: totals, VAT, wholesale price, stock availability, which overrides need the Owner PIN. Show what the API returns (`POST /pos/quote` etc.); local math is only for live previews and is replaced by the server answer.
-- **Permissions**: hide what the user can't do with `auth.can('…')` (from `GET /me`), but rely on the API to enforce it. Clerk never sees cost — the API omits it; render "Restricted" via the `Gated` pattern, never a blank.
+- **Permissions**: hide what the user can't do with `auth.can('…')` (from `GET /me`), but rely on the API to enforce it. Clerk never sees cost — the API omits it; or sends `null` (dashboard); render "Restricted" via `UiRestricted`, never a blank or ₱0.
 
 ## API access
 
-- Only through `useApi()` (`app/composables/useApi.ts`): sends credentials + `X-XSRF-TOKEN`, fetches `/sanctum/csrf-cookie` when needed, retries once on 419, sends 401 to `/login`.
+- Only through `useApi()` (`app/composables/useApi.ts`): sends credentials + `X-XSRF-TOKEN`, fetches `/sanctum/csrf-cookie` when needed, retries once on 419, sends 401 to `/login`, and a 403 with `must_change_password` to `newSecretRoute`.
 - Every failure is an `ApiError` (`app/utils/api-error.ts`): `.field(name)` for form errors, `.isLocked` / `.retryAfter` for 423, `.requiredAuthorizations` when an Owner PIN is needed.
 - `app/types/api.ts` mirrors the API resources one for one — update it with every resource change. Lists are `Paginated<T>` (`data/links/meta`); action results that create a document are `ActionResult<T>` (`{ data, number }`).
 
@@ -27,7 +27,8 @@ Design source and phases: see `../CLAUDE.md`. Load the `nuxt-ui` skill before UI
 ## Auth + routing
 
 - `app/stores/auth.ts` (Pinia): `user`, `can()`, `canApprove` (`authorize-overrides`), `landingRoute()` (`view-reports` → `/dashboard`, time clock without POS → `/my`, else `/pos`), `newSecretRoute`, `login()` / `loginWithPin()`. Never branch on role codes; roles are editable data.
-- `app/middleware/auth.global.ts` reads page meta: `public`, `guestOnly`, `permission`. Users with `must_change_password` are sent to `/account/password`, or `/account/pin` when they sign in with a PIN.
+- `app/middleware/auth.global.ts` reads page meta: `public`, `guestOnly`, `permission`. Users with `must_change_password` are sent to `/account/password`, or `/account/pin` when they sign in with a PIN, before anything else is loaded (the API refuses it).
+- "Keep me signed in" exists for PIN sign-ins only. Everyone else is signed out after 2 hours without activity in any tab (`useIdleSignOut()`, in `app.vue`). Signing in drops the cached lookups: roles and permissions are in there only for people who manage users. The page to return to goes through `safeRedirect()`.
 - Layouts: `default` (back office: `UDashboardGroup` + steel `UDashboardSidebar`, in normal flow), `counter` (dark header: who is signed in, one page link, then a labelled, outlined Sign out that must not look like a page link; held sales live in the cart panel, not here; the full-screen POS uses `layout: false` + `<NuxtLayout name="counter">`). `/sales` is a back-office page (sidebar), but its page middleware switches users without any other back-office page (`useHasBackOffice()`, clerks) to `counter`, `auth` (steel side panel).
 - Employees (`signs_in_with_pin`) use the `default` layout too: the same sidebar with only Dashboard (`/my`) and Time Clock, no Open point of sale (needs `use-pos`). `useNavigation()` picks the menu by PIN sign-in, not by `use-time-clock`, which the Owner has as well. On `/my` only today's row is a link; the days before are muted and only for reading.
 - Back-office pages wrap content in `<AppPagePanel title>` (navbar, optional `#actions`). `is-counter`: no sidebar buttons, for a page shown in the counter layout. Filters go in the body right above the list, with no lines around them: `flex min-w-0 flex-col gap-4` holds the filter row and the list (Products, Customers, Sales). KPI tiles, when there are any, come above the filters; on Products they are the stock level filter themselves (`ProductsLevelTiles`).
@@ -75,7 +76,7 @@ Every screen works from 360px wide; the counter (1366×768) is the main layout, 
 - `TimeTodayBoard`: top of Time records, always today whatever period the report shows (`GET /time-records/today`, asked again every minute while on screen): tiles Clocked in, On break, Clocked out, Not clocked in; one with people opens their list with times, phone number and a Records button.
 - `TimeClockScene` (`state`): the moving picture on Time Clock (hammer while working, steaming mug on break, still moon when not timed in). Plain SVG + CSS keyframes, only inside `prefers-reduced-motion: no-preference`; anything that keeps moving gets a pause button like this one (the whole picture; its sign shows only on hover or keyboard focus; kept per device).
 - `AppOwnerPinModal`: lists `RequiredAuthorization`s, reason tiles from the `override-reasons` list (or `preset-reason`; the reason's wording is what gets logged), `UiPinInput` filled by the touch keypad or a keyboard, sent at the 4th digit; one PIN posts one `POST /authorizations` per requirement and emits the granted authorizations. `utils/authorizations.ts` `uncovered()` mirrors the server matcher for UX.
-- `AppSignOutModal` (`v-model:open`): the only way to sign out (counter header, sidebar). It always asks, warns when a sale is unfinished, and empties the POS cart, so the next person never gets it or its Owner approvals.
+- `AppSignOutModal` (`v-model:open`): the sign-out button's window (counter header, sidebar). It always asks and warns when a sale is unfinished. `useSignOut()` does the work.
 - `CustomersDayList` (`rows`): charge invoices and recent activity of a customer, each in one white card with an uppercase, medium-weight heading per day and a line only between months (`utils/activity.ts` `groupByDay()`, `dayHeading()`, 12-hour `clockTime()`; rows built in `utils/customer-rows.ts`). Lists with a date on every row are grouped like this. Invoices are oldest first, as payments are applied; activity is newest first. Walk-in Customer shows no charge invoices.
 - `PosHeldButton` (`count`): opens the held sales; first row of the cart panel, on phones above the search while something is held.
 - POS cart lives in `stores/pos.ts`: every change is re-quoted by the server; a change needing the PIN stays `pending` and rolls back on cancel. Sales are posted with an `Idempotency-Key` generated when the pay sheet opens.
@@ -91,6 +92,8 @@ Logic used by 2+ pages/components lives here; pages and components keep only wir
 | `useApi()` | every API call (see above) |
 | `useStores()` / `useStoreChoice()` / `useCounterStore()` | stores of the user and the picked one (`{ stores, openStores, canPick, store, storeId, showsSeveral, hasBranches, nameOf, pick }`); the store a form writes to; the store this counter sells for |
 | `useAction()` | any async button/form action → `{ busy, error, run }`. `run(fn)` resolves to the result or `undefined` on failure and **shows the failure as a toast**, so add no message of your own; `error` is an `ApiError` for `UFormField :error="error?.field('x')"`. `isSilent: true` only for a page that is empty without the result and says why itself. Extra failure handling: check `error.value` after `await run(...)`. **No hand-rolled `busy` / `try…catch…finally` in `.vue` files.** |
+| `useSignOut()` | signs out, empties the POS cart so the next person never gets it or its Owner approvals, goes to `/login` → `{ busy, signOut(message?) }` |
+| `useIdleSignOut()` | once, in `app.vue` |
 | `useOpenWhile(ref)` | `v-model:open` for a modal/slideover shown while `ref` holds a value; closing clears it |
 | `useReorder({ container, rows, keyOf, save, reload })` | rows put in order by dragging (SortableJS, touch and mouse) or arrow keys on the `[data-drag-handle]` button → `{ items, busy, move, onHandleKey }`; shows at once, saves the whole order, goes back when saving fails |
 | `useRecordEditor({ path, toForm, reload, keyOf?, toBody? })` | add / edit / delete of a small admin table (categories, brands, lists) → `{ form, editing, removing, editorOpen, removeOpen, loading, saving, deleting, error, refresh, edit, save, remove }`; empty fields are sent as `null`; `keyOf` for records without `id`, `toBody` to leave out fields the API refuses |
@@ -123,6 +126,10 @@ Reports render generically from the API's `columns[].type` via `utils/report-for
 - Stores in `app/stores/`, composables in `app/composables/`, pure helpers in `app/utils/` (auto-imported). Repeated logic → composable (see **Composables**); unit-test new composables in `test/use-*.spec.ts`.
 - **Messages are toasts** (`useToast()`), never inline text or a `UAlert` banner: results (with the new document number), saved notes and failures. Inline stays only for errors on their own field and for facts about what is on screen (voided sale, over stock, "review before posting"). Toasts sit bottom centre; on phones top centre, since the bottom holds the main button (`app.vue`).
 
+## Going live
+
+Built with an empty `NUXT_PUBLIC_API_BASE` (same address as the API) by `api.jair-builders/deploy/hostinger/build.mjs`. Its Content Security Policy blocks inline scripts and every address but ours and Iconify's: a new outside service, script or font must be added there. See `api.jair-builders/docs/deploy-hostinger.md`.
+
 ## Verify before reporting done
 
 ```bash
@@ -130,5 +137,7 @@ pnpm lint          # eslint incl. Nuxt UI tailwind rules
 pnpm typecheck     # vue-tsc strict
 pnpm test          # vitest (test/**/*.spec.ts, nuxt environment)
 pnpm build
+pnpm audit --audit-level high
 ```
+Tests never reach a running API (`apiBase` is empty in `vitest.config.ts`); fake answers with `registerEndpoint` or mock `useApi`.
 Nuxt DevTools is off by default (its button adds a second scrollbar to every page); `NUXT_DEVTOOLS=1 pnpm dev` turns it on.
