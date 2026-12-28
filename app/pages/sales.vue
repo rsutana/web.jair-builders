@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { TableColumn, TableRow } from '@nuxt/ui'
 import type { Paginated, Sale } from '~/types/api'
+import type { DayRange } from '~/utils/format'
 
 definePageMeta({
   permission: 'view-own-sales',
@@ -14,7 +15,6 @@ definePageMeta({
 
 const api = useApi()
 const auth = useAuthStore()
-const route = useRoute()
 const { run } = useAction()
 const hasBackOffice = useHasBackOffice()
 const search = ref('')
@@ -24,33 +24,38 @@ const selected = ref<Sale | null>(null)
 const panelOpen = ref(false)
 const returning = ref(false)
 
-const days = [
+const PERIODS = [
   { value: 'today' as const, label: 'Today', icon: 'i-lucide-sun', empty: 'No sales yet today' },
   { value: 'yesterday' as const, label: 'Yesterday', icon: 'i-lucide-history', empty: 'No sales yesterday' },
   { value: 'week' as const, label: 'This week', icon: 'i-lucide-calendar-range', empty: 'No sales this week' },
   { value: 'month' as const, label: 'This month', icon: 'i-lucide-calendar-days', empty: 'No sales this month' }
 ]
 
-/** Kept in the URL (`?day=yesterday`), so refresh and back work; none or an unknown one means today. */
-const day = computed(() => days.find(({ value }) => value === route.query.day) ?? days[0]!)
-/** A search covers every day, so no day is highlighted meanwhile. */
+const { periods, period, customRange, query: periodQuery, pick, pickRange } = usePeriodQuery(PERIODS, 'today')
+const emptyTitle = computed(() => PERIODS.find(({ value }) => value === period.value)?.empty ?? 'No sales on these days')
+/** A search covers every day, so no period is highlighted meanwhile. */
 const searching = computed(() => !!search.value.trim())
 
-function pickDay(value: typeof days[number]['value'] | null | undefined) {
+function pickPeriod(value: typeof period.value | null | undefined) {
   search.value = ''
-  navigateTo({ path: route.path, query: { ...route.query, day: value === 'today' ? undefined : value } })
+  pick(value)
 }
 
-watch([day, debounced], () => {
+function pickDays(range: DayRange | undefined) {
+  search.value = ''
+  pickRange(range)
+}
+
+watch([periodQuery, debounced], () => {
   page.value = 1
 })
 
 const { data: list, status, refresh } = await useAsyncData('sales-list', () => api.get<Paginated<Sale>>('/sales', {
-  day: day.value.value,
+  ...periodQuery.value,
   search: debounced.value.trim() || undefined,
   page: page.value,
   per_page: 50
-}), { watch: [day, debounced, page] })
+}), { watch: [periodQuery, debounced, page] })
 
 const columns: TableColumn<Sale>[] = [
   { accessorKey: 'number', header: 'Receipt', meta: mainColumn },
@@ -103,19 +108,24 @@ function onChanged(sale: Sale) {
           aria-label="Find sale by receipt number, any day"
         />
         <UiChipGroup
-          :model-value="searching ? null : day.value"
-          :options="days"
+          :model-value="searching ? null : period"
+          :options="periods"
           label="Period"
           scroll
-          @update:model-value="pickDay"
-        />
+          @update:model-value="pickPeriod"
+        >
+          <UiDateRange
+            :model-value="searching ? undefined : customRange"
+            @update:model-value="pickDays"
+          />
+        </UiChipGroup>
       </div>
 
       <!-- Replaces the table: inside it the box would sit in another box. -->
       <UEmpty
         v-if="list && !list.data.length"
         icon="i-lucide-receipt"
-        :title="searching ? 'No sales match' : day.empty"
+        :title="searching ? 'No sales match' : emptyTitle"
         :description="searching ? 'Check the receipt number. The search covers every day.' : 'Pick another period, or search by receipt number.'"
       />
       <div

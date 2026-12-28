@@ -16,7 +16,7 @@ watch(() => route.path, loadBadges)
 
 const navUi = {
   // Short windows (a 768px screen with browser bars): tighter rows, so the menu needs no scrollbar.
-  link: 'min-h-12 gap-3 px-3 [@media(max-height:719px)]:min-h-10 text-[15px] font-semibold text-white hover:text-white data-active:text-white before:inset-0 hover:before:bg-secondary-700 data-active:before:bg-secondary-400 data-active:hover:before:bg-secondary-400 in-data-[collapsed=true]:justify-center in-data-[collapsed=true]:px-0',
+  link: 'min-h-12 gap-3 px-3 [@media(max-height:719px)]:min-h-10 text-[15px] font-medium text-white hover:text-white data-active:text-white before:inset-0 hover:before:bg-secondary-700 data-active:before:bg-secondary-400 data-active:hover:before:bg-secondary-400 in-data-[collapsed=true]:justify-center in-data-[collapsed=true]:px-0',
   linkLeadingIcon: 'text-white group-hover:text-white group-data-active:text-white',
   linkTrailingBadge: 'bg-primary text-ink font-bold'
 }
