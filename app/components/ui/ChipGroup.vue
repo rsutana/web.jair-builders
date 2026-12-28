@@ -105,7 +105,7 @@ function tone(option: ChipOption<T>) {
     role="group"
     :aria-label="label"
     class="gap-2"
-    :class="scroll ? [SCROLL_ROW, 'flex lg:grid lg:grid-cols-[repeat(auto-fit,minmax(76px,1fr))]'] : 'grid grid-cols-[repeat(auto-fit,minmax(76px,1fr))]'"
+    :class="scroll ? [SCROLL_ROW, 'flex max-lg:-mb-3 max-lg:pb-3 lg:grid lg:grid-cols-[repeat(auto-fit,minmax(76px,1fr))]'] : 'grid grid-cols-[repeat(auto-fit,minmax(76px,1fr))]'"
   >
     <button
       v-for="option in options"
@@ -113,10 +113,10 @@ function tone(option: ChipOption<T>) {
       type="button"
       :aria-pressed="model === option.value"
       :disabled="option.disabled"
-      class="flex flex-col items-center gap-1 rounded-xl border px-1 py-2 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary-500 disabled:cursor-not-allowed disabled:opacity-50"
+      class="flex flex-col items-center gap-1 rounded-xl border px-1 py-2 text-center shadow-raised transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary-500 disabled:cursor-not-allowed disabled:opacity-50"
       :class="[
         scroll ? 'max-lg:w-24' : '',
-        model === option.value ? 'border-secondary-500 bg-secondary-500 text-white' : 'border-accented bg-default text-ink hover:bg-sand active:bg-secondary-100'
+        model === option.value ? 'border-secondary-500 bg-secondary-500 text-white' : 'border-line bg-default text-ink hover:bg-sand active:bg-secondary-100'
       ]"
       @click="model = option.value"
     >

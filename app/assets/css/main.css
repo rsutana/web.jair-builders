@@ -19,6 +19,9 @@
   --radius-xl: 0.75rem;
   --radius-2xl: 0.75rem;
 
+  /* Soft lift for the POS category cards only; other cards stay flat. */
+  --shadow-raised: 0 1px 2px rgb(27 29 32 / 0.08), 0 4px 10px -2px rgb(27 29 32 / 0.16);
+
   --color-ink: #1B1D20;
   --color-concrete: #F3F1EC;
   --color-sand: #F7F5F1;
