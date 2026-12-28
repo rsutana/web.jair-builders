@@ -35,14 +35,20 @@ const { busy, run } = useAction()
 const { chosen: storeChosen, mustChoose, target: storeTarget, isMissing: isStoreMissing, payload: inStore } = useStoreChoice()
 const { hasBranches } = useStores()
 
-onMounted(async () => {
+const { error: loadError, run: runLoad } = useAction({ isSilent: true })
+
+async function load() {
   if (isDirect) {
-    await loadCatalog()
+    await runLoad(loadCatalog)
 
     return
   }
-  order.value = await api.get<PurchaseOrder>(`/purchase-orders/${route.params.id}`)
-  lines.value = (order.value.lines ?? []).filter(line => line.qty_outstanding > 0).map(line => ({
+  const loaded = await runLoad(() => api.get<PurchaseOrder>(`/purchase-orders/${route.params.id}`))
+  if (!loaded) {
+    return
+  }
+  order.value = loaded
+  lines.value = (loaded.lines ?? []).filter(line => line.qty_outstanding > 0).map(line => ({
     key: `po-${line.id}`,
     purchase_order_line_id: line.id,
     product_id: line.product_id,
@@ -55,7 +61,8 @@ onMounted(async () => {
     good: 0,
     damaged: 0
   }))
-})
+}
+onMounted(load)
 
 function addProduct(product: Product) {
   if (!lines.value.some(line => line.product_id === product.id)) {
@@ -128,7 +135,7 @@ const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, 
 <template>
   <AppPagePanel
     :title="isDirect ? 'Direct receipt' : `Receive ${order?.number ?? ''}`"
-    :description="isDirect ? 'Goods that arrived without a purchase order.' : [order?.supplier?.name, hasBranches && order?.store && `receiving into ${order.store.name}`].filter(Boolean).join(' · ')"
+    :description="isDirect ? 'Goods that arrived without a purchase order.' : !order && !loadError ? 'Loading the order…' : [order?.supplier?.name, hasBranches && order?.store && `receiving into ${order.store.name}`].filter(Boolean).join(' · ')"
   >
     <template #actions>
       <UButton
@@ -211,6 +218,12 @@ const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, 
         />
       </div>
 
+      <UiLoadError
+        v-if="loadError"
+        :title="isDirect ? 'The suppliers could not be loaded' : 'The purchase order could not be loaded'"
+        @retry="load"
+      />
+      <UiListSkeleton v-else-if="!isDirect && !order" />
       <div class="flex flex-col gap-2">
         <div
           v-for="line in lines"

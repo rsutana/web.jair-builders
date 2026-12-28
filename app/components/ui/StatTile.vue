@@ -10,6 +10,8 @@ withDefaults(defineProps<{
   icon?: string
   /** Set (true or false) on a tile that filters the list below it: the whole tile becomes a toggle button. */
   pressed?: boolean
+  /** The value is not known yet: bars instead of it and of `sub`. */
+  loading?: boolean
 }>(), { tone: 'default', pressed: undefined })
 
 defineEmits<{ press: [] }>()
@@ -49,12 +51,28 @@ defineEmits<{ press: [] }>()
         class="absolute top-4 right-4 size-5 text-secondary-500"
       />
     </div>
+    <div
+      v-if="loading"
+      class="flex flex-col"
+    >
+      <span class="sr-only">Loading</span>
+      <span
+        aria-hidden="true"
+        class="flex h-7 items-center @[175px]:h-8"
+      ><USkeleton class="h-5 w-24 @[175px]:h-6" /></span>
+      <span
+        v-if="sub"
+        aria-hidden="true"
+        class="mt-1 flex h-5 items-center"
+      ><USkeleton class="h-3 w-32 max-w-full" /></span>
+    </div>
     <span
+      v-else
       class="font-display text-lg font-extrabold @[175px]:text-2xl"
       :class="{ 'text-success': tone === 'success', 'text-warning': tone === 'warning', 'text-error': tone === 'error' }"
     >{{ value }}</span>
     <span
-      v-if="sub"
+      v-if="sub && !loading"
       class="text-sm text-muted"
     >{{ sub }}</span>
   </div>

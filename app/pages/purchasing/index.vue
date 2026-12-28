@@ -9,7 +9,7 @@ const creating = ref(false)
 const { run } = useAction()
 const { showsSeveral } = useStores()
 
-const { data, status, refresh } = await useAsyncData('purchase-orders', () => api.get<Paginated<PurchaseOrder>>('/purchase-orders'))
+const { data, status, refresh } = useAsyncData('purchase-orders', () => api.get<Paginated<PurchaseOrder>>('/purchase-orders'))
 
 const STATUS: Record<PurchaseOrderStatus, 'info' | 'warning' | 'success' | 'neutral' | 'error'> = {
   draft: 'neutral',
@@ -58,12 +58,24 @@ function onSaved() {
       />
     </template>
 
+    <UiLoadError
+      v-if="status === 'error'"
+      title="Purchase orders could not be loaded"
+      @retry="refresh()"
+    />
+    <UiListSkeleton
+      v-else-if="status === 'pending' && !data?.data.length"
+      :rows="6"
+    />
     <UEmpty
-      v-if="status !== 'pending' && !data?.data.length"
+      v-else-if="!data?.data.length"
       icon="i-lucide-truck"
       title="No purchase orders yet"
     />
-    <div class="flex flex-col gap-3">
+    <div
+      v-else
+      class="flex flex-col gap-3"
+    >
       <div
         v-for="order in data?.data ?? []"
         :key="order.id"

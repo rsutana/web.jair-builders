@@ -14,20 +14,34 @@ const auth = useAuthStore()
 const { settings, load } = useStoreSettings()
 const lookupsApi = useLookups()
 const { lookups, options: lookupOptions } = lookupsApi
-const { data: roles, refresh: refreshRoles } = await useAsyncData('roles', () => api.get<Role[]>('/roles'))
+const { data: roles, status: rolesStatus, refresh: refreshRoles } = useAsyncData('roles', () => api.get<Role[]>('/roles'))
 const draft = ref<Draft | null>(null)
 const { busy: saving, run: runSave } = useAction()
 const { run } = useAction()
 
-const { data: users, refresh: refreshUsers } = await useAsyncData('users', () => api.get<User[]>('/users'))
-const { data: numbering } = await useAsyncData('numbering', () => api.get<{ type: string, label: string, store: string | null, next: string }[]>('/settings/numbering'))
-const { data: stores, refresh: refreshStores } = await useAsyncData('stores', () => api.get<Store[]>('/stores'))
+const { data: users, status: usersStatus, refresh: refreshUsers } = useAsyncData('users', () => api.get<User[]>('/users'))
+const { data: numbering, status: numberingStatus, refresh: refreshNumbering } = useAsyncData('numbering', () => api.get<{ type: string, label: string, store: string | null, next: string }[]>('/settings/numbering'))
+const { data: stores, status: storesStatus, refresh: refreshStores } = useAsyncData('stores', () => api.get<Store[]>('/stores'))
 const { hasBranches } = useStores()
-const { data: exports, refresh: refreshExports } = await useAsyncData('exports', () => api.get<{ id: number, status: string, requested_by: string, created_at: string, completed_at: string | null }[]>('/exports'))
+const { data: exports, status: exportsStatus, refresh: refreshExports } = useAsyncData('exports', () => api.get<{ id: number, status: string, requested_by: string, created_at: string, completed_at: string | null }[]>('/exports'))
 
-onMounted(async () => {
-  draft.value = { ...(await load(true)) }
-})
+/** A user's line names their role and stores, so the list waits for all three. */
+const areUsersReady = computed(() => !!(users.value && roles.value && stores.value))
+const haveUsersFailed = computed(() => [usersStatus.value, rolesStatus.value, storesStatus.value].includes('error'))
+
+function reloadUsers() {
+  return Promise.all([refreshUsers(), refreshRoles(), refreshStores()])
+}
+
+const { error: settingsError, run: runSettings } = useAction({ isSilent: true })
+
+async function loadSettings() {
+  const loaded = await runSettings(() => load(true))
+  if (loaded) {
+    draft.value = { ...loaded }
+  }
+}
+onMounted(loadSettings)
 
 const editableLists: { name: LookupName, title: string }[] = [
   { name: 'units', title: 'Units' },
@@ -217,13 +231,23 @@ async function startExport() {
               label="Add user"
               icon="i-lucide-user-plus"
               color="secondary"
+              :disabled="!areUsersReady"
               @click="openUserForm(null)"
             />
           </div>
 
-          <div class="flex flex-col gap-2">
+          <UiLoadError
+            v-if="haveUsersFailed"
+            title="Users could not be loaded"
+            @retry="reloadUsers"
+          />
+          <UiListSkeleton v-else-if="!areUsersReady" />
+          <div
+            v-else
+            class="flex flex-col gap-2"
+          >
             <div
-              v-for="user in users ?? []"
+              v-for="user in users"
               :key="user.id"
               class="flex flex-wrap items-center gap-3 rounded-2xl bg-default p-4 ring ring-line"
               :class="user.is_active ? '' : 'opacity-65'"
@@ -279,8 +303,14 @@ async function startExport() {
           @changed="() => { refreshRoles(); refreshUsers(); reloadLookups() }"
         />
 
+        <UiLoadError
+          v-else-if="tab === 'stores' && storesStatus === 'error'"
+          title="Stores could not be loaded"
+          @retry="refreshStores()"
+        />
         <AdminStoreEditor
           v-else-if="tab === 'stores'"
+          :loading="storesStatus === 'pending'"
           :stores="stores ?? []"
           :reload="reloadStores"
         />
@@ -300,6 +330,26 @@ async function startExport() {
             :list="lookups[currentList.name]"
             @changed="reloadLookups"
           />
+        </template>
+
+        <template v-else-if="(tab === 'rules' || tab === 'business') && !draft">
+          <UiLoadError
+            v-if="settingsError"
+            title="Settings could not be loaded"
+            @retry="loadSettings"
+          />
+          <template v-else>
+            <div
+              v-for="section in 3"
+              :key="section"
+              class="rounded-2xl bg-default px-5 py-3 ring ring-line"
+            >
+              <UiListSkeleton
+                look="line"
+                :rows="3"
+              />
+            </div>
+          </template>
         </template>
 
         <template v-else-if="tab === 'rules' && draft">
@@ -422,8 +472,18 @@ async function startExport() {
           </section>
           <section class="flex flex-col gap-2 rounded-2xl bg-default p-5 ring ring-line">
             <h2 class="font-display text-lg font-bold">
-              Next document numbers{{ hasBranches ? `, ${numbering?.find(row => row.store)?.store ?? ''}` : '' }}
+              Next document numbers{{ hasBranches && numbering ? `, ${numbering.find(row => row.store)?.store ?? ''}` : '' }}
             </h2>
+            <UiLoadError
+              v-if="numberingStatus === 'error'"
+              title="The numbers could not be loaded"
+              naked
+              @retry="refreshNumbering()"
+            />
+            <UiListSkeleton
+              v-else-if="!numbering"
+              look="line"
+            />
             <div
               v-for="row in numbering ?? []"
               :key="row.type"
@@ -457,6 +517,17 @@ async function startExport() {
                 @click="refreshExports()"
               />
             </div>
+            <UiLoadError
+              v-if="exportsStatus === 'error'"
+              title="The exports could not be loaded"
+              naked
+              @retry="refreshExports()"
+            />
+            <UiListSkeleton
+              v-else-if="!exports"
+              look="line"
+              :rows="3"
+            />
             <ul class="flex flex-col gap-1.5">
               <li
                 v-for="item in exports ?? []"

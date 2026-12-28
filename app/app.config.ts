@@ -84,9 +84,13 @@ export default defineAppConfig({
       slots: {
         tbody: '[&>tr]:data-[selectable=true]:cursor-pointer [&>tr]:data-[selectable=true]:transition-colors [&>tr]:data-[selectable=true]:hover:bg-secondary-50 [&>tr]:data-[selectable=true]:active:bg-secondary-100 [&>tr]:data-[selectable=true]:outline-secondary-500',
         tr: 'group/row',
-        separator: 'bg-line'
+        separator: 'bg-line',
+        // The row of a table that is still empty: `UiTableSkeleton` stands above it.
+        loading: 'hidden'
       }
     },
+    // The default grey can hardly be seen on the page ground.
+    skeleton: { base: 'bg-line/70 motion-reduce:animate-none' },
     // The close button is 44px: centred in the title bar, with the text kept clear of it.
     slideover: { slots: { close: 'top-2.5 end-3', wrapper: 'pe-10' } },
     // Windows, toasts and empty lists have the corners of cards; full-screen windows stay square.

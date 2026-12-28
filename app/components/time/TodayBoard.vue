@@ -73,12 +73,10 @@ defineExpose({ refresh })
       >{{ today.people.length }} {{ today.people.length === 1 ? 'employee' : 'employees' }} · updated {{ clockTime(today.server_time) }}</span>
     </div>
 
-    <UEmpty
+    <UiLoadError
       v-if="error && !today"
-      icon="i-lucide-cloud-off"
       title="Today could not be loaded"
-      description="Check the connection and try again."
-      :actions="[{ label: 'Try again', color: 'neutral', variant: 'outline', onClick: () => { refresh() } }]"
+      @retry="refresh()"
     />
     <div
       v-else
@@ -115,10 +113,15 @@ defineExpose({ refresh })
         </div>
       </template>
       <template v-else>
-        <USkeleton
+        <UiStatTile
           v-for="tile in TILES"
           :key="tile.state"
-          class="h-40 rounded-2xl sm:h-34"
+          :label="tile.label"
+          :icon="tile.icon"
+          :tone="tile.tone"
+          value=""
+          sub="Names"
+          loading
         />
       </template>
     </div>

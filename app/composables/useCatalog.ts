@@ -1,5 +1,8 @@
 import type { Brand, Category, Supplier } from '~/types/api'
 
+/** The request under way: the pages, panels and forms on screen ask at the same time. */
+let loading: Promise<void> | null = null
+
 /** Categories, brands and suppliers, fetched once per session. */
 export function useCatalog() {
   const api = useApi()
@@ -20,16 +23,24 @@ export function useCatalog() {
     brands.value = await api.get<Brand[]>('/brands')
   }
 
-  async function load(): Promise<void> {
-    if (!categories.value.length) {
-      await reloadCategories()
-    }
-    if (!brands.value.length) {
-      await reloadBrands()
-    }
-    if (!suppliers.value.length && useAuthStore().can('manage-products')) {
-      suppliers.value = await api.get<Supplier[]>('/suppliers')
-    }
+  async function fetchMissing(): Promise<void> {
+    await Promise.all([
+      categories.value.length ? undefined : reloadCategories(),
+      brands.value.length ? undefined : reloadBrands(),
+      suppliers.value.length || !useAuthStore().can('manage-products')
+        ? undefined
+        : api.get<Supplier[]>('/suppliers').then((list) => {
+            suppliers.value = list
+          })
+    ])
+  }
+
+  function load(): Promise<void> {
+    loading ??= fetchMissing().finally(() => {
+      loading = null
+    })
+
+    return loading
   }
 
   return { categories, categoryItems, brands, suppliers, load, reloadCategories, reloadBrands }

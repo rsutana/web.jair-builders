@@ -61,6 +61,14 @@ defineExpose({ refresh })
     </div>
 
     <div
+      v-if="!meta && !error"
+      aria-hidden="true"
+      class="flex min-h-8 items-center gap-6"
+    >
+      <USkeleton class="h-4 w-36" />
+      <USkeleton class="h-5 w-32" />
+    </div>
+    <div
       v-if="meta"
       class="flex flex-wrap items-center gap-x-6 gap-y-1"
       aria-live="polite"
@@ -78,30 +86,30 @@ defineExpose({ refresh })
       />
     </div>
 
-    <UEmpty
+    <UiLoadError
       v-if="error && !list"
-      icon="i-lucide-cloud-off"
       title="The time report could not be loaded"
-      description="Check the connection and try again."
-      :actions="[{ label: 'Try again', color: 'neutral', variant: 'outline', onClick: () => { refresh() } }]"
+      @retry="refresh()"
     />
     <UEmpty
-      v-else-if="list && !list.data.length"
+      v-else-if="list && !list.data.length && status !== 'pending'"
       icon="i-lucide-clock"
       :title="empty?.title ?? 'No time records'"
       :description="empty?.description ?? 'Nothing was recorded on these days. Pick another period.'"
     />
     <TimeEntryTable
-      v-else-if="list"
+      v-else-if="list?.data.length"
       :entries="list.data"
       :has-employee="hasEmployee"
       :selectable="selectable"
       :aria-busy="status === 'pending'"
       @select="(entry: TimeEntry) => emit('select', entry)"
     />
-    <USkeleton
+    <UiListSkeleton
       v-else
-      class="h-64 rounded-2xl"
+      look="line"
+      :rows="6"
+      class="rounded-2xl bg-default px-4 ring ring-line"
     />
 
     <div

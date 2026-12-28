@@ -12,6 +12,8 @@ const search = ref('')
 const debounced = refDebounced(search, 250)
 const filter = ref<Filter>('all')
 const selected = ref<CustomerDetail | null>(null)
+/** The customer whose panel is open; `selected` follows with invoices and activity. */
+const opened = ref<Customer | null>(null)
 const panel = ref<'detail' | 'add' | null>(null)
 const { tiles: lookupTiles } = useLookups()
 const customerTypes = computed(() => lookupTiles('customer-types', row => row.code !== 'system'))
@@ -19,7 +21,7 @@ const form = reactive({ type: 'business', name: '', phone: '', tin: '', contact_
 const { error: formError, run } = useAction()
 const panelOpen = useOpenWhile(panel)
 
-const { data, status, refresh } = await useAsyncData('customers', () => api.get<{ data: Customer[], meta: CustomerListMeta }>('/customers', {
+const { data, status, refresh } = useAsyncData('customers', () => api.get<{ data: Customer[], meta: CustomerListMeta }>('/customers', {
   search: debounced.value || undefined,
   filter: filter.value
 }), { watch: [debounced, filter] })
@@ -50,9 +52,22 @@ const columns: TableColumn<Customer>[] = [
   openColumn()
 ]
 
+/** Opens at once with the name; the rest follows. */
 async function open(_event: Event, row: TableRow<Customer>) {
+  const { id } = row.original
+  opened.value = row.original
+  selected.value = null
   panel.value = 'detail'
-  selected.value = await api.get<CustomerDetail>(`/customers/${row.original.id}`)
+
+  const customer = await run(() => api.get<CustomerDetail>(`/customers/${id}`))
+  if (opened.value?.id !== id) {
+    return
+  }
+  if (customer) {
+    selected.value = customer
+  } else if (panel.value === 'detail') {
+    panel.value = null
+  }
 }
 
 function onChanged(customer: CustomerDetail) {
@@ -71,11 +86,13 @@ async function add() {
     const created = await api.post<Customer>('/customers', form)
     toast.add({ title: `${created.name} added`, description: 'Set a credit limit if they will charge purchases.', color: 'success', icon: 'i-lucide-check' })
     selected.value = await api.get<CustomerDetail>(`/customers/${created.id}`)
+    opened.value = selected.value
     panel.value = 'detail'
     refresh()
   })
 }
 const totals = computed(() => data.value?.meta.totals)
+const isFirstLoad = computed(() => status.value === 'pending' && !data.value)
 </script>
 
 <template>
@@ -95,6 +112,7 @@ const totals = computed(() => data.value?.meta.totals)
         icon="i-lucide-wallet"
         :value="peso(totals?.owed)"
         :sub="`${totals?.accounts_with_balance ?? 0} accounts with a balance`"
+        :loading="isFirstLoad"
         class="max-sm:col-span-2"
       />
       <UiStatTile
@@ -102,6 +120,7 @@ const totals = computed(() => data.value?.meta.totals)
         icon="i-lucide-calendar-clock"
         :value="peso(totals?.overdue)"
         sub="Past the due date on the invoice"
+        :loading="isFirstLoad"
         :tone="totals?.overdue ? 'warning' : 'success'"
       />
       <UiStatTile
@@ -109,6 +128,7 @@ const totals = computed(() => data.value?.meta.totals)
         icon="i-lucide-hand-coins"
         :value="peso(totals?.collected_this_month)"
         sub="Payments on charge accounts"
+        :loading="isFirstLoad"
         tone="success"
       />
     </div>
@@ -130,7 +150,15 @@ const totals = computed(() => data.value?.meta.totals)
         />
       </div>
 
-      <div class="overflow-hidden rounded-2xl bg-default ring ring-line">
+      <UiLoadError
+        v-if="status === 'error'"
+        title="Customers could not be loaded"
+        @retry="refresh()"
+      />
+      <div
+        v-else
+        class="overflow-hidden rounded-2xl bg-default ring ring-line"
+      >
         <UTable
           :data="data?.data ?? []"
           :columns="columns"
@@ -138,6 +166,13 @@ const totals = computed(() => data.value?.meta.totals)
           :ui="{ td: 'py-3 text-[15px] max-sm:px-3', th: 'max-sm:px-3' }"
           @select="open"
         >
+          <template #body-top>
+            <UiTableSkeleton
+              v-if="status === 'pending' && !data?.data.length"
+              :columns="columns"
+              cell="px-4 max-sm:px-3"
+            />
+          </template>
           <template #name-cell="{ row }">
             <div class="flex flex-col">
               <span class="font-semibold whitespace-normal text-highlighted">{{ row.original.name }}</span>
@@ -177,7 +212,7 @@ const totals = computed(() => data.value?.meta.totals)
 
     <USlideover
       v-model:open="panelOpen"
-      :title="panel === 'add' ? 'Add customer' : selected?.name"
+      :title="panel === 'add' ? 'Add customer' : (selected ?? opened)?.name"
       :ui="{ content: 'max-w-xl', body: 'bg-concrete' }"
     >
       <template #body>
@@ -249,6 +284,24 @@ const totals = computed(() => data.value?.meta.totals)
           :customer="selected"
           @changed="onChanged"
         />
+        <div
+          v-else
+          class="flex flex-col gap-5"
+        >
+          <div
+            v-if="!opened?.is_system"
+            class="grid grid-cols-2 gap-2"
+          >
+            <UiStatTile
+              v-for="label in ['Credit limit', 'Outstanding', 'Overdue', 'Available']"
+              :key="label"
+              :label="label"
+              value=""
+              loading
+            />
+          </div>
+          <UiListSkeleton />
+        </div>
       </template>
     </USlideover>
   </AppPagePanel>

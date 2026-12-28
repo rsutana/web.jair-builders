@@ -12,7 +12,7 @@ const { categories, categoryItems, brands, reloadCategories, reloadBrands } = us
 const search = ref('')
 const filter = ref<BrandCategoryFilter>('all')
 const descending = ref(false)
-const { form, editing, removing, editorOpen, removeOpen, loading, saving, deleting, error, refresh, edit, save, remove } = useRecordEditor({
+const { form, editing, removing, editorOpen, removeOpen, loading, saving, deleting, error, loadError, refresh, edit, save, remove } = useRecordEditor({
   path: '/brands',
   // A new brand starts in the category being looked at.
   toForm: (brand: Brand | null) => ({
@@ -88,8 +88,13 @@ function alsoIn({ brand, group }: Row): string {
       />
     </div>
 
+    <UiLoadError
+      v-if="loadError && !brands.length"
+      title="Brands could not be loaded"
+      @retry="refresh"
+    />
     <UEmpty
-      v-if="brands.length && !rows.length"
+      v-else-if="brands.length && !rows.length"
       icon="i-lucide-badge-check"
       title="No brands match"
       description="Try another search or category."
@@ -107,6 +112,13 @@ function alsoIn({ brand, group }: Row): string {
         empty="No brands yet. Add one here or from the product form."
         :ui="{ td: 'py-3 text-[15px] max-sm:px-3', th: 'max-sm:px-3' }"
       >
+        <template #body-top>
+          <UiTableSkeleton
+            v-if="loading && !rows.length"
+            :columns="columns"
+            cell="px-4 max-sm:px-3"
+          />
+        </template>
         <template #name-header>
           <UButton
             label="Brand"

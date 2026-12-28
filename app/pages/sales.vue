@@ -51,7 +51,7 @@ watch([periodQuery, debounced, storeId], () => {
   page.value = 1
 })
 
-const { data: list, status, refresh } = await useAsyncData('sales-list', () => api.get<Paginated<Sale>>('/sales', {
+const { data: list, status, refresh } = useAsyncData('sales-list', () => api.get<Paginated<Sale>>('/sales', {
   ...periodQuery.value,
   search: debounced.value.trim() || undefined,
   page: page.value,
@@ -124,8 +124,13 @@ function onChanged(sale: Sale) {
       </div>
 
       <!-- Replaces the table: inside it the box would sit in another box. -->
+      <UiLoadError
+        v-if="status === 'error'"
+        title="Sales could not be loaded"
+        @retry="refresh()"
+      />
       <UEmpty
-        v-if="list && !list.data.length"
+        v-else-if="list && !list.data.length && status !== 'pending'"
         icon="i-lucide-receipt"
         :title="searching ? 'No sales match' : emptyTitle"
         :description="searching ? 'Check the receipt number. The search covers every day.' : 'Pick another period, or search by receipt number.'"
@@ -141,6 +146,12 @@ function onChanged(sale: Sale) {
           :ui="{ th: 'px-2 first:ps-4', td: 'px-2 first:ps-4 py-3 text-[15px]' }"
           @select="open"
         >
+          <template #body-top>
+            <UiTableSkeleton
+              v-if="status === 'pending' && !list?.data.length"
+              :columns="columns"
+            />
+          </template>
           <template #number-cell="{ row }">
             <div class="flex flex-col">
               <span class="font-semibold text-highlighted">{{ row.original.number }}</span>

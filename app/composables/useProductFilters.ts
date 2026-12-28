@@ -11,8 +11,9 @@ const LEVELS: Omit<StockLevel, 'count'>[] = [
 
 /**
  * Filters of a product list, kept in the URL (`?filter=&category=&brand=&supplier=`) so refresh, back and
- * bookmarks work. An unknown value means all. Call `useCatalog().load()` before fetching the list: ids are
- * checked against the catalog.
+ * bookmarks work. An unknown value means all. Ids are checked against the catalog, so the function that fetches
+ * the list first awaits `useCatalog().load()`. Watch `urlKey` for asking the list again, not the filters: they
+ * also change when the catalog arrives.
  */
 export function useProductFilters() {
   const route = useRoute()
@@ -22,6 +23,8 @@ export function useProductFilters() {
   const category = computed(() => categories.value.find(({ id }) => String(id) === route.query.category)?.id)
   const brand = computed(() => brands.value.find(({ id }) => String(id) === route.query.brand)?.id)
   const supplier = computed(() => suppliers.value.find(({ id }) => String(id) === route.query.supplier)?.id)
+
+  const urlKey = computed(() => JSON.stringify(['filter', 'category', 'brand', 'supplier'].map(key => route.query[key])))
 
   /** Stock level choices with how many products each has. */
   function levels(counts?: ProductListMeta['counts']): StockLevel[] {
@@ -35,5 +38,5 @@ export function useProductFilters() {
     return { path: route.path, query: { ...route.query, ...changed } }
   }
 
-  return { filter, category, brand, supplier, levels, link }
+  return { filter, category, brand, supplier, urlKey, levels, link }
 }

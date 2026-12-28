@@ -21,7 +21,7 @@ export function useRecordEditor<T extends { name: string }, F extends object>(op
   const editing = ref(null) as Ref<T | 'new' | null>
   const removing = ref(null) as Ref<T | null>
   const form = reactive(options.toForm(null)) as F
-  const { busy: loading, run: runLoad } = useAction()
+  const { busy: loading, error: loadError, run: runLoad } = useAction()
   const { busy: saving, error, run: runSave } = useAction()
   const { busy: deleting, run: runRemove } = useAction()
 
@@ -59,7 +59,7 @@ export function useRecordEditor<T extends { name: string }, F extends object>(op
   }
 
   return {
-    form, editing, removing, loading, saving, deleting, error, refresh, edit, save, remove,
+    form, editing, removing, loading, saving, deleting, error, loadError, refresh, edit, save, remove,
     editorOpen: useOpenWhile(editing),
     removeOpen: useOpenWhile(removing)
   }

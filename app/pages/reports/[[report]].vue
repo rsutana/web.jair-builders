@@ -2,7 +2,8 @@
 import type { Report, ReportLibraryItem } from '~/types/api'
 import { formatCell, isDocumentNumber } from '~/utils/report-format'
 
-definePageMeta({ permission: 'view-reports' })
+// One page for all reports: the side menu stays as it is while the next one loads.
+definePageMeta({ key: 'reports', permission: 'view-reports' })
 
 const route = useRoute()
 const api = useApi()
@@ -16,10 +17,16 @@ const { periods, period, customRange, query, pick, pickRange } = usePeriodQuery(
 const sortKey = ref<string | null>(null)
 const sortDir = ref<1 | -1>(1)
 
-const { data: library } = await useAsyncData('report-library', () => api.get<ReportLibraryItem[]>('/reports'))
-const { data: report, status, error } = await useAsyncData(() => `report-${route.params.report}`, () => api.get<Report>(`/reports/${route.params.report}`, query.value), { watch: [query] })
+/** Kept in the path; `/reports` alone opens the first. */
+const reportKey = computed(() => String((route.params as { report?: string }).report || 'sales-summary'))
 
-watch(() => route.params.report, () => {
+const { data: library, status: libraryStatus } = useAsyncData('report-library', () => api.get<ReportLibraryItem[]>('/reports'))
+const { data: loaded, status, refresh } = useAsyncData(() => `report-${reportKey.value}`, () => api.get<Report>(`/reports/${reportKey.value}`, query.value), { watch: [query] })
+/** Nuxt keeps the report before this one until the new one is there: that one is not shown under this name. */
+const report = computed(() => loaded.value?.key === reportKey.value ? loaded.value : undefined)
+const title = computed(() => report.value?.title ?? library.value?.find(({ key }) => key === reportKey.value)?.title ?? 'Reports')
+
+watch(reportKey, () => {
   sortKey.value = null
 })
 
@@ -73,7 +80,7 @@ function tone(value: string): string {
 }
 
 function exportCsv() {
-  window.open(api.url(`/reports/${route.params.report}`, { ...query.value, format: 'csv' }), '_blank')
+  window.open(api.url(`/reports/${reportKey.value}`, { ...query.value, format: 'csv' }), '_blank')
 }
 
 function printIt() {
@@ -82,7 +89,7 @@ function printIt() {
 </script>
 
 <template>
-  <AppPagePanel :title="report?.title ?? 'Reports'">
+  <AppPagePanel :title="title">
     <template #actions>
       <UButton
         label="Print / PDF"
@@ -103,17 +110,18 @@ function printIt() {
       <UiSideNav
         label="Report library"
         :groups="groups"
-        :active="String(route.params.report)"
+        :active="reportKey"
+        :loading="libraryStatus === 'pending' && !library"
       />
 
       <div class="flex min-w-0 flex-col gap-4">
-        <UAlert
-          v-if="error"
-          color="error"
-          variant="soft"
-          :title="error.message"
+        <UiLoadError
+          v-if="status === 'error'"
+          title="The report could not be loaded"
+          @retry="refresh()"
         />
-        <template v-if="report">
+        <ReportsReportSkeleton v-else-if="!report" />
+        <template v-else>
           <!-- With a period: text, then pills on the left and their dates on the right. Without: text and "As of" share a row. -->
           <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
             <p

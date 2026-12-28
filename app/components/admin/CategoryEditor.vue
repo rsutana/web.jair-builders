@@ -7,7 +7,7 @@ import type { Category } from '~/types/api'
  * panel and the POS filter. A category that still has products can't be deleted.
  */
 const { categories, reloadCategories } = useCatalog()
-const { form, editing, removing, editorOpen, removeOpen, loading, saving, deleting, error, refresh, edit, save, remove } = useRecordEditor({
+const { form, editing, removing, editorOpen, removeOpen, loading, saving, deleting, error, loadError, refresh, edit, save, remove } = useRecordEditor({
   path: '/categories',
   toForm: (category: Category | null) => ({
     name: category?.name ?? '',
@@ -42,7 +42,15 @@ const preview = computed(() => [{ value: 'preview', label: form.name.trim() || '
       />
     </div>
 
-    <div class="overflow-hidden rounded-2xl bg-default ring ring-line">
+    <UiLoadError
+      v-if="loadError && !categories.length"
+      title="Categories could not be loaded"
+      @retry="refresh"
+    />
+    <div
+      v-else
+      class="overflow-hidden rounded-2xl bg-default ring ring-line"
+    >
       <UTable
         :data="categories"
         :columns="columns"
@@ -50,6 +58,13 @@ const preview = computed(() => [{ value: 'preview', label: form.name.trim() || '
         empty="No categories yet. Products need one, so add the first."
         :ui="{ td: 'py-3 text-[15px] max-sm:px-3', th: 'max-sm:px-3' }"
       >
+        <template #body-top>
+          <UiTableSkeleton
+            v-if="loading && !categories.length"
+            :columns="columns"
+            cell="px-4 max-sm:px-3"
+          />
+        </template>
         <template #name-cell="{ row }">
           <div class="flex items-center gap-3">
             <UiStatIcon :name="row.original.icon ?? DEFAULT_CATEGORY_ICON" />

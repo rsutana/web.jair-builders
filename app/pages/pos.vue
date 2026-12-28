@@ -6,6 +6,8 @@ definePageMeta({ layout: false, permission: 'use-pos' })
 const api = useApi()
 const toast = useToast()
 const { run } = useAction()
+/** Products of this counter, the first time and after it changed store. Later reloads leave the tiles on screen. */
+const { busy: isLoading, error: loadError, run: runLoad } = useAction()
 const auth = useAuthStore()
 const pos = usePosStore()
 const { load: loadSettings } = useStoreSettings()
@@ -45,24 +47,30 @@ async function loadHeld() {
 }
 
 watch(() => counter.value?.id, () => {
-  run(() => Promise.all([loadProducts(), loadHeld()]))
+  products.value = []
+  runLoad(() => Promise.all([loadProducts(), loadHeld()]))
 })
 
-onMounted(async () => {
-  const [, cats, customers] = await Promise.all([
+async function start() {
+  const loaded = await runLoad(() => Promise.all([
     loadProducts(),
     api.get<Category[]>('/categories'),
     api.get<Paginated<Customer>>('/customers', { per_page: 1 }),
     loadHeld(),
     loadSettings()
-  ])
+  ]))
+  if (!loaded) {
+    return
+  }
+  const [, cats, customers] = loaded
   categories.value = cats
   const walkIn = customers.data.find(customer => customer.is_system) ?? null
   pos.walkIn = walkIn
   if (!pos.customer) {
     pos.customer = walkIn
   }
-})
+}
+onMounted(start)
 
 /** Counted from the products on sale here; `product_count` of the API includes inactive ones. */
 function itemCount(id: number | 'all'): string {
@@ -204,7 +212,19 @@ function lineTag(productId: number): { text: string, warn: boolean } | null {
           autofocus
           @keydown.enter.prevent="onScan"
         />
+        <div
+          v-if="isLoading && !categories.length"
+          aria-hidden="true"
+          class="flex shrink-0 gap-2 overflow-hidden"
+        >
+          <USkeleton
+            v-for="card in 8"
+            :key="card"
+            class="h-27 min-w-19 flex-1 rounded-xl"
+          />
+        </div>
         <UiChipGroup
+          v-else
           v-model="category"
           :options="categoryOptions"
           label="Categories"
@@ -222,8 +242,36 @@ function lineTag(productId: number): { text: string, warn: boolean } | null {
           >
             No exact match for “{{ search.trim() }}”. Showing the closest.
           </p>
+          <UiLoadError
+            v-if="loadError"
+            title="The products could not be loaded"
+            class="m-px"
+            @retry="start"
+          />
+          <div
+            v-else-if="isLoading"
+            class="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 lg:grid-cols-[repeat(auto-fill,minmax(180px,1fr))]"
+            :class="isCartWide ? 'xl:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]' : ''"
+          >
+            <span class="sr-only">Loading</span>
+            <div
+              v-for="card in 12"
+              :key="card"
+              aria-hidden="true"
+              class="flex min-h-40 flex-col gap-2 rounded-2xl border border-line bg-default p-3"
+            >
+              <div class="flex items-center gap-1.5">
+                <USkeleton class="size-7 shrink-0 rounded-full" />
+                <USkeleton class="h-3 w-16" />
+              </div>
+              <USkeleton class="h-4 w-full" />
+              <USkeleton class="h-3 w-20" />
+              <USkeleton class="mt-auto h-5 w-24" />
+              <USkeleton class="h-5 w-16" />
+            </div>
+          </div>
           <UEmpty
-            v-if="!shown.length"
+            v-else-if="!shown.length"
             icon="i-lucide-package-search"
             title="No products match"
             description="Check the spelling or scan again."

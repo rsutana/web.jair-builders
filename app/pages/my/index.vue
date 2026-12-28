@@ -43,6 +43,11 @@ function dayTimes(day: TimeClockDay): string {
       >
         {{ storeToday(status.server_time) }} · {{ now }}
       </p>
+      <USkeleton
+        v-else-if="!loadError"
+        aria-hidden="true"
+        class="mt-2 h-4 w-64 max-w-full"
+      />
     </div>
 
     <section class="overflow-hidden rounded-2xl bg-default ring ring-line">
@@ -59,17 +64,17 @@ function dayTimes(day: TimeClockDay): string {
         />
       </div>
 
-      <UEmpty
+      <UiLoadError
         v-if="loadError && !status"
-        icon="i-lucide-cloud-off"
         title="Your time could not be loaded"
-        description="Check the connection and try again."
-        variant="naked"
-        :actions="[{ label: 'Try again', color: 'neutral', variant: 'outline', onClick: () => { refresh() } }]"
+        naked
+        @retry="refresh()"
       />
-      <USkeleton
+      <UiListSkeleton
         v-else-if="!status"
-        class="m-4 h-80"
+        look="line"
+        :rows="7"
+        class="border-t border-muted px-4 *:min-h-16 sm:px-5"
       />
       <ul v-else>
         <li

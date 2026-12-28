@@ -15,8 +15,10 @@ const form = reactive({ name: '', description: '', permissions: [] as string[], 
 const { busy, error, run } = useAction()
 const { run: runRemove } = useAction()
 
+const { error: loadError, run: runLoad } = useAction()
+
 async function load() {
-  roles.value = await api.get<Role[]>('/roles')
+  roles.value = await runLoad(() => api.get<Role[]>('/roles')) ?? roles.value
 }
 onMounted(load)
 
@@ -82,6 +84,12 @@ const isOwnerRole = computed(() => editing.value === 'owner')
         @click="edit(null)"
       />
     </div>
+    <UiLoadError
+      v-if="loadError && !roles.length"
+      title="Roles could not be loaded"
+      @retry="load"
+    />
+    <UiListSkeleton v-else-if="!roles.length" />
     <div
       v-for="role in roles"
       :key="role.code"

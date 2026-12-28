@@ -8,7 +8,7 @@ const api = useApi()
 const { run } = useAction()
 const { storeId, showsSeveral } = useStores()
 const { load: loadCatalog } = useCatalog()
-const { filter, category, brand } = useProductFilters()
+const { filter, category, brand, urlKey } = useProductFilters()
 const search = ref('')
 const page = ref(1)
 const selected = ref<Product | null>(null)
@@ -23,17 +23,19 @@ watch([search, filter, category, brand, storeId], () => {
   page.value = 1
 })
 
-// Before the product list: a category or brand in the URL is checked against the catalog.
-await loadCatalog()
+const { data, status, refresh } = useAsyncData('products', async () => {
+  // First: a category or brand in the URL is checked against the catalog.
+  await loadCatalog()
 
-const { data, status, refresh } = await useAsyncData('products', () => api.get<Paginated<Product> & { meta: ProductListMeta }>('/products', {
-  search: search.value || undefined,
-  filter: filter.value,
-  category_id: category.value,
-  brand_id: brand.value,
-  page: page.value,
-  per_page: 50
-}), { watch: [search, filter, category, brand, page] })
+  return api.get<Paginated<Product> & { meta: ProductListMeta }>('/products', {
+    search: search.value || undefined,
+    filter: filter.value,
+    category_id: category.value,
+    brand_id: brand.value,
+    page: page.value,
+    per_page: 50
+  })
+}, { watch: [search, urlKey, page] })
 
 const columns: TableColumn<Product>[] = [
   { accessorKey: 'name', header: 'Product', meta: mainColumn },
@@ -118,12 +120,16 @@ function availableClass(product: Product): string {
       />
     </template>
 
-    <ProductsLevelTiles :counts="data?.meta.counts" />
+    <ProductsLevelTiles
+      :counts="data?.meta.counts"
+      :loading="status === 'pending' && !data"
+    />
 
     <div class="flex min-w-0 flex-col gap-4">
       <ProductsFilterBar
         v-model:search="search"
         :by="['category', 'brand']"
+        :loading="status === 'pending'"
         placeholder="Search name, brand, SKU, barcode"
         @pick="show"
       />
@@ -136,12 +142,16 @@ function availableClass(product: Product): string {
       </p>
 
       <!-- Replaces the table: inside it the box would sit in another box. -->
+      <UiLoadError
+        v-if="status === 'error'"
+        title="Products could not be loaded"
+        @retry="refresh()"
+      />
       <UEmpty
-        v-if="data && !data.data.length"
+        v-else-if="data && !data.data.length && status !== 'pending'"
         icon="i-lucide-package-search"
         title="No products match"
         description="Try another search or filter."
-        :loading="status === 'pending'"
       />
       <div
         v-else
@@ -154,6 +164,13 @@ function availableClass(product: Product): string {
           :ui="{ th: 'px-2 first:ps-3', td: 'px-2 first:ps-3 py-2.5 text-[15px]' }"
           @select="open"
         >
+          <template #body-top>
+            <UiTableSkeleton
+              v-if="status === 'pending' && !data?.data.length"
+              :columns="columns"
+              cell="px-2 first:ps-3"
+            />
+          </template>
           <template #name-cell="{ row }">
             <div class="flex flex-col">
               <span class="font-semibold whitespace-normal text-highlighted">{{ row.original.name }}</span>

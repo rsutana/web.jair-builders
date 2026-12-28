@@ -10,7 +10,7 @@ const auth = useAuthStore()
 const route = useRoute()
 const toast = useToast()
 const { load: loadCatalog } = useCatalog()
-const { filter, category, brand, supplier, link } = useProductFilters()
+const { filter, category, brand, supplier, urlKey, link } = useProductFilters()
 const search = ref('')
 /** Movements of only this product, picked in the search, until something else is typed. */
 const ledgerProduct = ref<Product | null>(null)
@@ -61,7 +61,8 @@ const onHandQuery = computed(() => ({
   is_active: 1,
   per_page: 50
 }))
-const onHandKey = computed(() => JSON.stringify(onHandQuery.value))
+/** What was asked for, without the ids checked against the catalog: its arrival is no reason to ask again. */
+const onHandKey = computed(() => JSON.stringify([search.value, urlKey.value, sorting.value]))
 
 watch(onHandKey, () => {
   page.value = 1
@@ -71,10 +72,12 @@ watch(storeId, () => {
   ledgerPage.value = 1
 })
 
-// Before the list: ids in the URL are checked against the catalog.
-await loadCatalog()
+const { data: stock, status: stockStatus, refresh: refreshStock } = useAsyncData('stock-onhand', async () => {
+  // First: ids in the URL are checked against the catalog.
+  await loadCatalog()
 
-const { data: stock, status: stockStatus, refresh: refreshStock } = await useAsyncData('stock-onhand', () => api.get<Paginated<Product> & { meta: ProductListMeta }>('/products', { ...onHandQuery.value, page: page.value }), { watch: [onHandKey, page] })
+  return api.get<Paginated<Product> & { meta: ProductListMeta }>('/products', { ...onHandQuery.value, page: page.value })
+}, { watch: [onHandKey, page] })
 
 // An adjustment can take the last product off the last page of a filtered list.
 watch(stock, (list) => {
@@ -83,7 +86,7 @@ watch(stock, (list) => {
   }
 })
 
-const { data: damaged, refresh: refreshDamaged } = await useAsyncData('stock-damaged', () => api.get<Paginated<Product>>('/products', { filter: 'damaged', per_page: 200 }))
+const { data: damaged, status: damagedStatus, refresh: refreshDamaged } = useAsyncData('stock-damaged', () => api.get<Paginated<Product>>('/products', { filter: 'damaged', per_page: 200 }))
 
 /** Under All stores a product can have damaged units in more than one: each is settled in its own store. */
 const damagedRows = computed<DamagedRow[]>(() => (damaged.value?.data ?? []).flatMap(product => (product.stores ?? [])
@@ -98,14 +101,14 @@ function perStore(product: Product) {
 const { sections, tab } = useTabSections('/stock', () => [
   { label: 'Stock levels', items: [
     { value: 'onhand', label: 'Stock on hand', icon: 'i-lucide-package' },
-    { value: 'damaged', label: 'Damaged', icon: 'i-lucide-package-x', count: damaged.value?.meta.total ?? 0 }
+    { value: 'damaged', label: 'Damaged', icon: 'i-lucide-package-x', count: damaged.value?.meta.total }
   ] },
   { label: 'History', items: [
     { value: 'ledger', label: 'Movements', icon: 'i-lucide-history' }
   ] }
 ])
 
-const { data: ledger, status: ledgerStatus, refresh: refreshLedger } = await useAsyncData('stock-ledger', () => api.get<Paginated<StockMovement>>('/stock/movements', {
+const { data: ledger, status: ledgerStatus, refresh: refreshLedger } = useAsyncData('stock-ledger', () => api.get<Paginated<StockMovement>>('/stock/movements', {
   ...(ledgerProduct.value ? { product_id: ledgerProduct.value.id } : { search: search.value || undefined }),
   page: ledgerPage.value,
   per_page: 50
@@ -178,7 +181,18 @@ async function confirmDamaged() {
     <template #actions>
       <div class="flex items-center justify-between md:flex-col md:items-end">
         <span class="text-xs font-semibold text-muted">Inventory value at average cost</span>
-        <span class="font-display text-xl font-extrabold">{{ peso(stock?.meta.stock_value) }}</span>
+        <span
+          v-if="stock"
+          class="font-display text-xl font-extrabold"
+        >{{ peso(stock.meta.stock_value) }}</span>
+        <span
+          v-else
+          class="flex h-7 items-center"
+          aria-hidden="true"
+        ><USkeleton
+          v-if="stockStatus !== 'error'"
+          class="h-5 w-32"
+        /></span>
       </div>
     </template>
 
@@ -196,6 +210,7 @@ async function confirmDamaged() {
           :by="['level', 'category', 'brand', 'supplier']"
           :counts="stock?.meta.counts"
           :within="{ is_active: 1 }"
+          :loading="stockStatus === 'pending'"
           placeholder="Search name, brand, SKU, barcode"
           @pick="product => adjusting = product"
         />
@@ -217,12 +232,16 @@ async function confirmDamaged() {
         </p>
 
         <!-- Replaces the table: inside it the box would sit in another box. -->
+        <UiLoadError
+          v-if="tab === 'onhand' && stockStatus === 'error'"
+          title="Stock could not be loaded"
+          @retry="refreshStock()"
+        />
         <UEmpty
-          v-if="tab === 'onhand' && stock && !stock.data.length"
+          v-else-if="tab === 'onhand' && stock && !stock.data.length && stockStatus !== 'pending'"
           icon="i-lucide-package-search"
           title="No products match"
           description="Try another search or filter."
-          :loading="stockStatus === 'pending'"
         />
         <div
           v-else-if="tab === 'onhand'"
@@ -236,6 +255,13 @@ async function confirmDamaged() {
             :loading="stockStatus === 'pending'"
             :ui="{ th: 'px-2 first:ps-3', td: 'px-2 first:ps-3 py-2.5 text-[15px]' }"
           >
+            <template #body-top>
+              <UiTableSkeleton
+                v-if="stockStatus === 'pending' && !stock?.data.length"
+                :columns="onHandColumns"
+                cell="px-2 first:ps-3"
+              />
+            </template>
             <template #name-cell="{ row }">
               <div class="flex flex-col">
                 <span class="font-semibold whitespace-normal md:min-w-40 text-highlighted">{{ row.original.name }}</span>
@@ -301,13 +327,28 @@ async function confirmDamaged() {
         </div>
 
         <template v-if="tab === 'ledger'">
-          <div class="overflow-hidden rounded-2xl bg-default ring ring-line">
+          <UiLoadError
+            v-if="ledgerStatus === 'error'"
+            title="Movements could not be loaded"
+            @retry="refreshLedger()"
+          />
+          <div
+            v-else
+            class="overflow-hidden rounded-2xl bg-default ring ring-line"
+          >
             <UTable
               :data="ledger?.data ?? []"
               :columns="ledgerColumns"
               :loading="ledgerStatus === 'pending'"
               :ui="{ th: 'px-2 first:ps-3', td: 'px-2 first:ps-3 py-2.5 text-[15px]' }"
             >
+              <template #body-top>
+                <UiTableSkeleton
+                  v-if="ledgerStatus === 'pending' && !ledger?.data.length"
+                  :columns="ledgerColumns"
+                  cell="px-2 first:ps-3"
+                />
+              </template>
               <template #created_at-cell="{ row }">
                 <span class="block whitespace-nowrap">{{ when(row.original.created_at) }}</span>
                 <span class="block font-mono text-sm whitespace-nowrap 2xl:hidden">{{ row.original.reference_number }}</span>
@@ -383,8 +424,14 @@ async function confirmDamaged() {
           v-if="tab === 'damaged'"
           class="flex flex-col gap-3"
         >
+          <UiLoadError
+            v-if="damagedStatus === 'error'"
+            title="Damaged stock could not be loaded"
+            @retry="refreshDamaged()"
+          />
+          <UiListSkeleton v-else-if="damagedStatus === 'pending' && !damagedRows.length" />
           <UEmpty
-            v-if="!damagedRows.length"
+            v-else-if="!damagedRows.length"
             icon="i-lucide-shield-check"
             title="Nothing in Damaged"
             description="Damaged returns and receipts land here for review."

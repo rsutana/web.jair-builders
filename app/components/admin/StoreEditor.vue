@@ -3,7 +3,7 @@ import type { TableColumn } from '@nuxt/ui'
 import type { Store } from '~/types/api'
 
 /** The company's stores. One can be closed but never deleted: its sales and stock history stay. */
-const props = defineProps<{ stores: Store[], reload: () => Promise<unknown> }>()
+const props = defineProps<{ stores: Store[], loading?: boolean, reload: () => Promise<unknown> }>()
 
 const auth = useAuthStore()
 const { form, editing, editorOpen, saving, error, edit, save } = useRecordEditor({
@@ -51,8 +51,17 @@ const columns: TableColumn<Store>[] = [
       <UTable
         :data="stores"
         :columns="columns"
+        :loading="loading"
         :ui="{ td: 'py-3 text-[15px] max-sm:px-3', th: 'max-sm:px-3' }"
       >
+        <template #body-top>
+          <UiTableSkeleton
+            v-if="loading && !stores.length"
+            :columns="columns"
+            cell="px-4 max-sm:px-3"
+            :rows="3"
+          />
+        </template>
         <template #name-cell="{ row }">
           <span class="flex flex-col">
             <span class="font-semibold whitespace-normal text-highlighted">{{ row.original.name }}</span>

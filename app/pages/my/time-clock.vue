@@ -96,18 +96,32 @@ async function record(type: TimePunchType) {
           Each tap saves your location, phone and IP address. Location must be on.
         </p>
       </template>
-      <UEmpty
+      <UiLoadError
         v-else-if="loadError"
-        icon="i-lucide-cloud-off"
         title="The time clock could not be loaded"
-        description="Check the connection and try again."
-        variant="naked"
-        :actions="[{ label: 'Try again', color: 'neutral', variant: 'outline', onClick: () => { refresh() } }]"
+        naked
+        @retry="refresh()"
       />
-      <USkeleton
+      <div
         v-else
-        class="h-40"
-      />
+        class="flex min-h-40 flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
+      >
+        <span class="sr-only">Loading</span>
+        <div
+          aria-hidden="true"
+          class="flex items-center gap-4"
+        >
+          <USkeleton class="size-28 shrink-0 rounded-2xl" />
+          <div class="flex flex-col gap-2">
+            <USkeleton class="h-6 w-36" />
+            <USkeleton class="h-4 w-24" />
+          </div>
+        </div>
+        <USkeleton
+          aria-hidden="true"
+          class="h-16 lg:w-48"
+        />
+      </div>
     </section>
 
     <TimeEntryReport

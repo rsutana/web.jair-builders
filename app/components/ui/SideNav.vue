@@ -22,7 +22,14 @@ export interface SideNavGroup {
  * with the page until its last link shows. Below xl it is one button naming the open section (or the choice of every
  * group), stuck under the header, that drops the same links down.
  */
-const props = defineProps<{ label: string, groups: SideNavGroup[], active?: string, activeChild?: string }>()
+const props = defineProps<{
+  label: string
+  groups: SideNavGroup[]
+  active?: string
+  activeChild?: string
+  /** The links are on their way. */
+  loading?: boolean
+}>()
 
 const nav = useTemplateRef<HTMLElement>('nav')
 const isOpen = ref(false)
@@ -82,7 +89,17 @@ onClickOutside(nav, () => {
         :name="current[0].icon"
         class="size-5 shrink-0"
       />
-      <span class="min-w-0 flex-1 truncate">{{ current[0]?.label }}<span
+      <span
+        v-if="loading"
+        class="flex-1"
+      ><USkeleton
+        class="h-4 w-32"
+        aria-hidden="true"
+      /></span>
+      <span
+        v-else
+        class="min-w-0 flex-1 truncate"
+      >{{ current[0]?.label }}<span
         v-if="currentRest.length"
         class="font-normal"
       > · {{ currentRest.join(' · ') }}</span></span>
@@ -97,6 +114,25 @@ onClickOutside(nav, () => {
       class="flex flex-col gap-4 rounded-2xl bg-default p-3 ring ring-line max-xl:absolute max-xl:inset-x-4 max-xl:top-full max-xl:max-h-[65dvh] max-xl:overflow-y-auto max-xl:shadow-lg sm:max-xl:inset-x-8"
       :class="isOpen ? '' : 'max-xl:hidden'"
     >
+      <template v-if="loading">
+        <span class="sr-only">Loading</span>
+        <div
+          v-for="group in 3"
+          :key="group"
+          aria-hidden="true"
+          class="flex flex-col gap-1"
+        >
+          <USkeleton class="mx-3 h-3 w-20" />
+          <div
+            v-for="link in 3"
+            :key="link"
+            class="flex min-h-11 items-center gap-3 px-3"
+          >
+            <USkeleton class="size-5 shrink-0" />
+            <USkeleton class="h-4 w-32" />
+          </div>
+        </div>
+      </template>
       <div
         v-for="group in groups"
         :key="group.label"

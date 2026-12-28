@@ -12,6 +12,8 @@ const props = defineProps<{
   placeholder: string
   /** What the list is narrowed to besides these filters, so the search counts the same products. */
   within?: Record<string, unknown>
+  /** The list, and with it the catalog the pickers choose from, is on its way. */
+  loading?: boolean
 }>()
 const emit = defineEmits<{ pick: [product: Product] }>()
 
@@ -56,6 +58,14 @@ const pickers = computed(() => [
         class="w-full sm:max-w-sm sm:min-w-56 sm:flex-[1.5]"
         @pick="product => emit('pick', product)"
       />
+      <template v-if="loading && !pickers.length">
+        <USkeleton
+          v-for="key in by.filter(key => key !== 'level')"
+          :key="key"
+          aria-hidden="true"
+          class="h-12 w-full sm:w-auto sm:min-w-40 sm:flex-1"
+        />
+      </template>
       <UiSearchSelect
         v-for="picker in pickers"
         :key="picker.key"
