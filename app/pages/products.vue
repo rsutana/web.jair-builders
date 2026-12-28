@@ -38,6 +38,7 @@ const { data, status, refresh } = useAsyncData('products', async () => {
 const columns: TableColumn<ProductRow>[] = [
   { accessorKey: 'name', header: 'Product', meta: mainColumn },
   { accessorKey: 'category', header: 'Category', meta: hideBelow['2xl'] },
+  { accessorKey: 'brand', header: 'Brand', meta: hideBelow['2xl'] },
   { accessorKey: 'qty_available', header: () => h('span', { class: 'block text-right' }, 'Available') },
   { accessorKey: 'average_cost', header: () => h('span', { class: 'block text-right' }, 'Cost'), meta: hideBelow.md },
   { accessorKey: 'price', header: () => h('span', { class: 'block text-right' }, 'Price') },
@@ -160,11 +161,14 @@ function availableClass(product: ProductRow): string {
           <template #name-cell="{ row }">
             <div class="flex flex-col">
               <span class="font-semibold whitespace-normal text-highlighted">{{ row.original.name }}</span>
-              <span class="text-sm whitespace-normal text-muted">{{ row.original.sku }}<template v-if="row.original.brand"> · {{ row.original.brand.name }}</template><span class="2xl:hidden"> · {{ row.original.category?.name }}</span></span>
+              <span class="text-sm whitespace-normal text-muted">{{ row.original.sku }}<span class="2xl:hidden"><template v-if="row.original.brand"> · {{ row.original.brand.name }}</template> · {{ row.original.category?.name }}</span></span>
             </div>
           </template>
           <template #category-cell="{ row }">
             {{ row.original.category?.name }}
+          </template>
+          <template #brand-cell="{ row }">
+            {{ row.original.brand?.name ?? '—' }}
           </template>
           <template #qty_available-cell="{ row }">
             <span
