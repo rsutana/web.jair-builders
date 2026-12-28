@@ -16,6 +16,7 @@ definePageMeta({
 const api = useApi()
 const auth = useAuthStore()
 const { run } = useAction()
+const { storeId, showsSeveral } = useStores()
 const hasBackOffice = useHasBackOffice()
 const search = ref('')
 const debounced = refDebounced(search, 250)
@@ -46,7 +47,7 @@ function pickDays(range: DayRange | undefined) {
   pickRange(range)
 }
 
-watch([periodQuery, debounced], () => {
+watch([periodQuery, debounced, storeId], () => {
   page.value = 1
 })
 
@@ -57,16 +58,17 @@ const { data: list, status, refresh } = await useAsyncData('sales-list', () => a
   per_page: 50
 }), { watch: [periodQuery, debounced, page] })
 
-const columns: TableColumn<Sale>[] = [
+const columns = computed<TableColumn<Sale>[]>(() => [
   { accessorKey: 'number', header: 'Receipt', meta: mainColumn },
   { accessorKey: 'created_at', header: 'When', meta: hideBelow.md },
   { accessorKey: 'customer', header: 'Customer', meta: hideBelow.md },
   ...(auth.can('view-all-sales') ? [{ accessorKey: 'cashier', header: 'Cashier', meta: hideBelow.xl } satisfies TableColumn<Sale>] : []),
+  ...(showsSeveral.value ? [{ accessorKey: 'store', header: 'Store', meta: hideBelow.md } satisfies TableColumn<Sale>] : []),
   { accessorKey: 'payment_method_label', header: 'Payment', meta: hideBelow.xl },
   { accessorKey: 'total', header: () => h('span', { class: 'block text-right' }, 'Total') },
   { accessorKey: 'display_status', header: 'Status', meta: hideBelow.md },
   openColumn()
-]
+])
 
 /** Shows what the row knows at once; items and returns follow. */
 async function open(_event: Event, row: TableRow<Sale>) {
@@ -142,7 +144,7 @@ function onChanged(sale: Sale) {
           <template #number-cell="{ row }">
             <div class="flex flex-col">
               <span class="font-semibold text-highlighted">{{ row.original.number }}</span>
-              <span class="text-sm whitespace-normal text-muted md:hidden">{{ when(row.original.created_at) }} · {{ row.original.customer?.name }} · {{ row.original.payment_method_label }}</span>
+              <span class="text-sm whitespace-normal text-muted md:hidden">{{ when(row.original.created_at) }}<template v-if="showsSeveral"> · {{ row.original.store?.name }}</template> · {{ row.original.customer?.name }} · {{ row.original.payment_method_label }}</span>
               <UBadge
                 :label="SALE_STATUS[row.original.display_status].label"
                 :color="SALE_STATUS[row.original.display_status].color"
@@ -160,6 +162,9 @@ function onChanged(sale: Sale) {
               <span class="whitespace-normal">{{ row.original.customer?.name }}</span>
               <span class="text-sm whitespace-normal xl:hidden">{{ row.original.payment_method_label }}</span>
             </div>
+          </template>
+          <template #store-cell="{ row }">
+            <span class="whitespace-normal">{{ row.original.store?.name }}</span>
           </template>
           <template #cashier-cell="{ row }">
             {{ row.original.cashier?.name }}

@@ -92,7 +92,7 @@ const printable = computed(() => toEan13(product.value?.barcode))
         />
         <div class="flex items-baseline justify-between text-[7pt] leading-tight">
           <span>{{ product.sku }}</span>
-          <span class="text-[9pt] font-bold">{{ peso(product.price) }} / {{ product.unit }}</span>
+          <span class="text-[9pt] font-bold">{{ peso(product.selling.price) }} / {{ product.unit }}</span>
         </div>
       </div>
     </div>

@@ -19,7 +19,13 @@ const { sale, store, error } = usePrintableSale()
               {{ store.business_name }}
             </div>
             <div>{{ store.business_tagline }}</div>
+            <div v-if="store.branch">
+              {{ store.branch }}
+            </div>
             <div>{{ store.address }}</div>
+            <div v-if="store.phone">
+              Tel. {{ store.phone }}
+            </div>
             <div v-if="store.tin">
               TIN {{ store.tin }}
             </div>

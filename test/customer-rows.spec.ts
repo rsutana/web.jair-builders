@@ -37,4 +37,11 @@ describe('activityRow', () => {
     expect(activityRow({ ...sale, amount: -5000 }).look).toBe('credit')
     expect(activityRow({ ...sale, is_voided: true })).toMatchObject({ look: 'voided', note: { text: 'Voided' } })
   })
+
+  it('names the store only when asked', () => {
+    const sale = { at: '2026-12-28T09:12:00+08:00', number: 'INV-1', label: 'Cash', amount: 1, is_voided: false, store: 'Antipolo' } as Parameters<typeof activityRow>[0]
+
+    expect(activityRow(sale).label).toBe('Cash')
+    expect(activityRow(sale, true).label).toBe('Cash · Antipolo')
+  })
 })

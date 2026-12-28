@@ -9,6 +9,7 @@ const props = defineProps<{ entries: TimeEntry[], hasEmployee?: boolean, selecta
 const emit = defineEmits<{ select: [entry: TimeEntry] }>()
 
 const { find } = useLookups()
+const { showsSeveral } = useStores()
 const isSmall = useMediaQuery('(max-width: 767px)')
 const groups = computed(() => groupTimeEntries(props.entries))
 
@@ -48,6 +49,10 @@ function typeColor(entry: TimeEntry) {
       >
         <span class="flex min-w-0 flex-1 flex-col gap-1">
           <span class="flex flex-wrap items-center gap-x-2 gap-y-1">{{ clockTime(entry.started_at) }} <span aria-hidden="true">–</span> <TimeEntryStatus :entry="entry" /></span>
+          <span
+            v-if="showsSeveral && entry.store"
+            class="text-sm text-muted"
+          >{{ entry.store }}</span>
           <span
             v-if="entry.correction"
             class="text-sm text-muted"
@@ -165,6 +170,10 @@ function typeColor(entry: TimeEntry) {
           </template>
           <td class="px-3 py-3.5 whitespace-nowrap">
             {{ clockTime(entry.started_at) }}
+            <span
+              v-if="showsSeveral && entry.store"
+              class="block text-sm text-muted"
+            >{{ entry.store }}</span>
           </td>
           <td class="px-3 py-3.5">
             <TimeEntryStatus :entry="entry" />

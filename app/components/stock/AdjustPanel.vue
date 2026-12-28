@@ -13,12 +13,20 @@ const reason = ref<AdjustmentReason | null>(null)
 const note = ref('')
 const confirming = ref(false)
 const { busy: posting, run } = useAction()
+const { chosen: storeChosen, mustChoose, target, payload: inStore } = useStoreChoice()
+const { showsSeveral, nameOf } = useStores()
+/** What the chosen store has; `null` until one is chosen. */
+const onHand = computed(() => {
+  const row = props.product.stores?.find(({ store_id }) => store_id === target.value)
+
+  return row ? row.qty_on_hand ?? 0 : mustChoose.value ? null : props.product.qty_on_hand
+})
 
 const { tiles } = useLookups()
 const reasons = computed(() => tiles('adjustment-reasons'))
 const modes = computed(() => tiles('adjustment-modes'))
 
-watch([mode, buffer, sign, reason], () => {
+watch([mode, buffer, sign, reason, target], () => {
   confirming.value = false
 })
 watch(mode, () => {
@@ -28,15 +36,16 @@ watch(mode, () => {
 const value = computed(() => Number.parseFloat(buffer.value))
 const hasValue = computed(() => buffer.value !== '' && !Number.isNaN(value.value))
 const change = computed(() => {
-  if (!hasValue.value) {
+  if (!hasValue.value || onHand.value === null) {
     return 0
   }
 
-  return mode.value === 'count' ? Math.round((value.value - props.product.qty_on_hand) * 1000) / 1000 : sign.value * value.value
+  return mode.value === 'count' ? Math.round((value.value - onHand.value) * 1000) / 1000 : sign.value * value.value
 })
-const after = computed(() => Math.round((props.product.qty_on_hand + change.value) * 1000) / 1000)
-const canPost = computed(() => hasValue.value && change.value !== 0 && after.value >= 0 && reason.value !== null)
+const after = computed(() => Math.round(((onHand.value ?? 0) + change.value) * 1000) / 1000)
+const canPost = computed(() => onHand.value !== null && hasValue.value && change.value !== 0 && after.value >= 0 && reason.value !== null)
 const postLabel = computed(() => {
+  if (onHand.value === null) return 'Pick a store'
   if (!hasValue.value) return 'Enter a quantity'
   if (change.value === 0) return 'No change to post'
   if (after.value < 0) return 'Stock can’t go below 0'
@@ -52,6 +61,7 @@ async function post() {
     return
   }
   const adjustment = await run(() => api.post<StockAdjustment>('/stock/adjustments', {
+    ...inStore.value,
     product_id: props.product.id,
     mode: mode.value,
     qty: mode.value === 'count' ? value.value : change.value,
@@ -65,7 +75,7 @@ async function post() {
   }
   toast.add({
     title: `${adjustment.number} posted`,
-    description: `${props.product.name} is now ${qty(adjustment.qty_after, props.product.unit)}. See Movements.`,
+    description: `${props.product.name}${showsSeveral.value ? ` in ${nameOf(target.value)}` : ''} is now ${qty(adjustment.qty_after, props.product.unit)}. See Movements.`,
     color: 'success',
     icon: 'i-lucide-check'
   })
@@ -75,9 +85,13 @@ async function post() {
 
 <template>
   <div class="flex flex-col gap-4">
+    <UiStoreField
+      v-if="mustChoose"
+      v-model="storeChosen"
+    />
     <div class="flex items-baseline justify-between rounded-xl bg-sand p-3">
       <span class="text-muted">In the system</span>
-      <span class="font-display text-xl font-bold">{{ qty(product.qty_on_hand, product.unit) }}</span>
+      <span class="font-display text-xl font-bold">{{ onHand === null ? '—' : qty(onHand, product.unit) }}</span>
     </div>
 
     <UiChipGroup
@@ -155,7 +169,7 @@ async function post() {
       color="warning"
       variant="soft"
       icon="i-lucide-triangle-alert"
-      :title="`Post ${signedQty(change, product.unit)} to ${product.name}?`"
+      :title="`Post ${signedQty(change, product.unit)} to ${product.name}${showsSeveral ? ` in ${nameOf(target)}` : ''}?`"
       :description="`Stock becomes ${qty(after, product.unit)}. Reason: ${reasons.find(r => r.value === reason)?.label}. This is logged with your name.`"
     />
 

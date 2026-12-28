@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { LookupName, Role, StoreSettings, User } from '~/types/api'
+import type { LookupName, Role, Store, StoreSettings, User } from '~/types/api'
 import type { UserSecret } from '~/components/admin/UserForm.vue'
 
 // One page for all sections: unsaved settings survive going from one to another.
@@ -20,7 +20,9 @@ const { busy: saving, run: runSave } = useAction()
 const { run } = useAction()
 
 const { data: users, refresh: refreshUsers } = await useAsyncData('users', () => api.get<User[]>('/users'))
-const { data: numbering } = await useAsyncData('numbering', () => api.get<{ type: string, label: string, next: string }[]>('/settings/numbering'))
+const { data: numbering } = await useAsyncData('numbering', () => api.get<{ type: string, label: string, store: string | null, next: string }[]>('/settings/numbering'))
+const { data: stores, refresh: refreshStores } = await useAsyncData('stores', () => api.get<Store[]>('/stores'))
+const { hasBranches } = useStores()
 const { data: exports, refresh: refreshExports } = await useAsyncData('exports', () => api.get<{ id: number, status: string, requested_by: string, created_at: string, completed_at: string | null }[]>('/exports'))
 
 onMounted(async () => {
@@ -38,6 +40,7 @@ const editableLists: { name: LookupName, title: string }[] = [
   { name: 'purchase-order-statuses', title: 'Purchase order statuses' },
   { name: 'sale-statuses', title: 'Sale statuses' },
   { name: 'stock-movement-types', title: 'Stock movement types' },
+  { name: 'transfer-statuses', title: 'Transfer statuses' },
   { name: 'stock-buckets', title: 'Stock buckets' },
   { name: 'adjustment-modes', title: 'Adjustment modes' },
   { name: 'negative-stock-policies', title: 'Negative stock policies' },
@@ -52,6 +55,7 @@ const { sections, tab } = useTabSections('/admin', [
     { value: 'roles', label: 'Roles', icon: 'i-lucide-shield-check' }
   ] },
   { label: 'Store', items: [
+    { value: 'stores', label: 'Stores', icon: 'i-lucide-store' },
     { value: 'rules', label: 'Counter rules', icon: 'i-lucide-sliders-horizontal' },
     { value: 'business', label: 'Business and tax', icon: 'i-lucide-building-2' },
     { value: 'categories', label: 'Product categories', icon: 'i-lucide-tags' },
@@ -70,8 +74,17 @@ const { sections, tab } = useTabSections('/admin', [
 /** The list shown in Lists, kept in the URL (`/admin/lists/units`); unknown opens the first. */
 const currentList = computed(() => editableLists.find(list => list.name === route.params.list) ?? editableLists[0]!)
 
+/** A new store changes the document numbers shown too. */
+function reloadStores() {
+  return Promise.all([refreshStores(), refreshNuxtData('numbering')])
+}
+
 async function reloadLookups() {
   await lookupsApi.load(true)
+}
+
+function roleSeesAllStores(code: string): boolean {
+  return roles.value?.find(role => role.code === code)?.permissions.includes('view-all-stores') ?? false
 }
 
 function roleCanApprove(code: string): boolean {
@@ -147,7 +160,9 @@ function onUserSaved(created: UserSecret | null) {
 function userLine(user: User): string {
   const login = user.signs_in_with_pin ? (user.has_app_login ? mobileNumber(user.mobile) : 'No app login') : user.email ?? user.username
 
-  return `${login} · ${user.is_active ? (user.last_login_at ? `Signed in ${when(user.last_login_at)}` : 'Never signed in') : 'Deactivated'}`
+  const works = !hasBranches.value ? '' : roleSeesAllStores(user.role) ? 'All stores · ' : `${stores.value?.filter(({ id }) => user.store_ids?.includes(id)).map(({ name }) => name).join(', ') || 'No store'} · `
+
+  return `${works}${login} · ${user.is_active ? (user.last_login_at ? `Signed in ${when(user.last_login_at)}` : 'Never signed in') : 'Deactivated'}`
 }
 
 async function toggleActive(user: User) {
@@ -264,6 +279,12 @@ async function startExport() {
           @changed="() => { refreshRoles(); refreshUsers(); reloadLookups() }"
         />
 
+        <AdminStoreEditor
+          v-else-if="tab === 'stores'"
+          :stores="stores ?? []"
+          :reload="reloadStores"
+        />
+
         <AdminCategoryEditor v-else-if="tab === 'categories'" />
 
         <AdminBrandEditor v-else-if="tab === 'brands'" />
@@ -336,6 +357,12 @@ async function startExport() {
         </template>
 
         <template v-else-if="tab === 'business' && draft">
+          <p
+            v-if="hasBranches"
+            class="text-muted"
+          >
+            For the whole company. A store’s own address, TIN and receipt footer are set in Stores.
+          </p>
           <section class="grid gap-3 rounded-2xl bg-default p-5 ring ring-line sm:grid-cols-2">
             <UFormField label="Business name">
               <UInput
@@ -395,7 +422,7 @@ async function startExport() {
           </section>
           <section class="flex flex-col gap-2 rounded-2xl bg-default p-5 ring ring-line">
             <h2 class="font-display text-lg font-bold">
-              Next document numbers
+              Next document numbers{{ hasBranches ? `, ${numbering?.find(row => row.store)?.store ?? ''}` : '' }}
             </h2>
             <div
               v-for="row in numbering ?? []"
@@ -488,6 +515,7 @@ async function startExport() {
           :key="editingUser?.id ?? 'new'"
           :user="editingUser"
           :roles="roles ?? []"
+          :stores="stores ?? []"
           @saved="onUserSaved"
           @cancel="userFormOpen = false"
         />

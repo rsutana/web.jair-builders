@@ -29,7 +29,7 @@ const signOutOpen = ref(false)
     </template>
 
     <template v-else>
-      <span class="text-sm text-secondary-200 [@media(max-height:719px)]:sr-only">Signed in as</span>
+      <span class="text-sm text-secondary-200 [@media(max-height:799px)]:sr-only">Signed in as</span>
       <div class="flex items-center gap-3">
         <UAvatar
           :text="auth.user.initials"

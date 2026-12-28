@@ -11,14 +11,16 @@ const dueDate = ref('')
 const notes = ref('')
 const lines = ref<{ product: Product, qty: string, cost: string }[]>([])
 const suggestions = ref<ReorderSuggestion[]>([])
-const { term: productSearch, results: productResults, clear: clearSearch } = useProductSearch()
+const { chosen: storeChosen, mustChoose, target: storeTarget, isMissing: isStoreMissing, payload: inStore } = useStoreChoice()
+const { term: productSearch, results: productResults, clear: clearSearch } = useProductSearch(8, storeTarget)
 const { busy, error, run } = useAction()
 const savingAs = ref<'draft' | 'ordered' | null>(null)
 
 onMounted(load)
 
-watch(supplierId, async (id) => {
-  suggestions.value = id ? (await api.get<{ data: ReorderSuggestion[] }>('/purchase-orders/suggestions', { supplier_id: id })).data : []
+// What to order depends on what the receiving store has.
+watch([supplierId, storeTarget], async ([id, store_id]) => {
+  suggestions.value = id && store_id ? (await api.get<{ data: ReorderSuggestion[] }>('/purchase-orders/suggestions', { supplier_id: id, store_id })).data : []
 })
 
 const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, value: s.id })))
@@ -35,6 +37,7 @@ function add(product: Product, suggested?: number) {
 async function save(status: 'draft' | 'ordered') {
   savingAs.value = status
   const order = await run(() => api.post<PurchaseOrder>('/purchase-orders', {
+    ...inStore.value,
     supplier_id: supplierId.value,
     status,
     due_date: dueDate.value || null,
@@ -50,6 +53,12 @@ async function save(status: 'draft' | 'ordered') {
 
 <template>
   <div class="flex flex-col gap-4">
+    <UiStoreField
+      v-if="mustChoose"
+      v-model="storeChosen"
+      label="Deliver to"
+      :error="error?.field('store_id')"
+    />
     <div class="grid grid-cols-2 gap-3">
       <UFormField
         label="Supplier"
@@ -181,14 +190,14 @@ async function save(status: 'draft' | 'ordered') {
         color="secondary"
         variant="outline"
         :loading="busy && savingAs === 'draft'"
-        :disabled="!supplierId || !lines.length"
+        :disabled="!supplierId || !lines.length || isStoreMissing"
         @click="save('draft')"
       />
       <UButton
         label="Mark ordered"
         color="primary"
         :loading="busy && savingAs === 'ordered'"
-        :disabled="!supplierId || !lines.length"
+        :disabled="!supplierId || !lines.length || isStoreMissing"
         @click="save('ordered')"
       />
     </div>

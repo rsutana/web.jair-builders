@@ -8,6 +8,12 @@ const { find, label } = useLookups()
 const { status, loadError, refresh, punch } = useTimeClock(useFreshLocation().locate)
 const { busy, run } = useAction()
 const report = useTemplateRef<{ refresh: () => Promise<void> }>('report')
+const { openStores } = useStores()
+/** People who work in several stores say where, starting from the last one. */
+const lastStore = useLocalStorage<number | null>('time-clock-store', null, { serializer: { read: Number, write: String } })
+const storeOptions = computed(() => openStores.value.map(({ id, name }) => ({ value: id, label: name, icon: 'i-lucide-store', tone: 'secondary' as const })))
+const workStore = ref(openStores.value.find(({ id }) => id === lastStore.value)?.id ?? null)
+const asksStore = computed(() => openStores.value.length > 1 && status.value?.state === 'out')
 const tapped = ref<TimePunchType | null>(null)
 const confirmOpen = ref(false)
 
@@ -28,10 +34,11 @@ function tap(type: TimePunchType) {
 
 async function record(type: TimePunchType) {
   tapped.value = type
-  const result = await run(() => punch(type))
+  const result = await run(() => punch(type, type === 'time_in' && asksStore.value ? workStore.value ?? undefined : undefined))
   tapped.value = null
   confirmOpen.value = false
   if (result) {
+    lastStore.value = result.store?.id ?? lastStore.value
     toast.add({ title: `${label('time-punch-types', type)} at ${clockTime(result.server_time)}`, color: 'success', icon: 'i-lucide-check' })
   }
   report.value?.refresh()
@@ -42,6 +49,18 @@ async function record(type: TimePunchType) {
   <AppPagePanel title="Time Clock">
     <section class="flex flex-col gap-4 rounded-2xl bg-default p-4 ring ring-line sm:p-5">
       <template v-if="status">
+        <div
+          v-if="asksStore"
+          class="flex flex-col gap-2"
+        >
+          <span class="font-semibold">Which store are you in?</span>
+          <UiChipGroup
+            v-model="workStore"
+            :options="storeOptions"
+            look="tile"
+            label="Which store are you in?"
+          />
+        </div>
         <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div class="flex items-center gap-4">
             <TimeClockScene :state="status.state" />
@@ -50,7 +69,7 @@ async function record(type: TimePunchType) {
               aria-live="polite"
             >
               <span class="font-display text-2xl font-bold">{{ TITLES[status.state] }}</span>
-              <span class="text-muted">{{ status.since ? `Since ${clockTime(status.since)}` : storeToday(status.server_time) }}</span>
+              <span class="text-muted">{{ status.since ? `Since ${clockTime(status.since)}` : storeToday(status.server_time) }}<template v-if="openStores.length > 1 && status.store"> · {{ status.store.name }}</template></span>
             </div>
           </div>
           <div class="flex gap-3 lg:*:min-w-48">
@@ -64,7 +83,7 @@ async function record(type: TimePunchType) {
               size="xl"
               class="h-16 flex-1 text-lg"
               :loading="tapped === type"
-              :disabled="busy"
+              :disabled="busy || (asksStore && !workStore)"
               @click="tap(type)"
             />
           </div>

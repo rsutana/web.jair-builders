@@ -5,6 +5,7 @@ import type { Brand, PriceChange, Product, Unit } from '~/types/api'
  * Add a product, or view and edit one when `product` is given: same sections, same field order.
  * Editing locks the SKU and the average cost (goods receipts set it), and stock changes go
  * through `adjust`. A new price is saved with the rest; the server logs it.
+ * Levels and own prices are per store: of the picked store, or of every open store of the user.
  */
 const props = defineProps<{ product?: Product }>()
 const emit = defineEmits<{ saved: [product: Product], cancel: [], adjust: [] }>()
@@ -14,6 +15,7 @@ const dirty = defineModel<boolean>('dirty', { default: false })
 const api = useApi()
 const auth = useAuthStore()
 const toast = useToast()
+const { openStores, storeId, hasBranches } = useStores()
 const { categories, categoryItems, brands, suppliers, reloadBrands } = useCatalog()
 
 const form = reactive({
@@ -25,15 +27,13 @@ const form = reactive({
   unit: props.product?.unit ?? 'piece' as Unit,
   barcode: props.product?.barcode ?? '',
   is_decimal_qty: props.product?.is_decimal_qty ?? false,
-  reorder_level: props.product?.reorder_level,
-  max_stock: props.product?.max_stock,
   price: props.product ? String(props.product.price) : '',
   average_cost: '',
   // Blank means "same as the selling price", when adding and when editing.
   min_price: props.product && props.product.min_price !== props.product.price ? String(props.product.min_price) : '',
-  opening_qty: undefined as number | undefined
+  stocks: productStoreForms(openStores.value.filter(({ id }) => storeId.value === null || id === storeId.value), props.product)
 })
-const initial = { price: form.price, min_price: form.min_price, all: JSON.stringify(form) }
+const initial = { price: form.price, min_price: form.min_price, stocks: form.stocks.map(row => ({ ...row })), all: JSON.stringify(form) }
 const isDirty = computed(() => JSON.stringify(form) !== initial.all)
 const isNewPrice = computed(() => form.price !== initial.price || form.min_price !== initial.min_price)
 watch(isDirty, (value) => {
@@ -65,9 +65,9 @@ watch(() => form.unit, (code) => {
 
 const canSeeProfit = computed(() => !props.product || auth.can('view-cost'))
 const live = computed(() => {
-  const price = toNumber(form.price)
-  const min = toNumber(form.min_price)
-  const cost = props.product ? props.product.average_cost ?? null : toNumber(form.average_cost)
+  const price = parseAmount(form.price)
+  const min = parseAmount(form.min_price)
+  const cost = props.product ? props.product.average_cost ?? null : parseAmount(form.average_cost)
   const profit = price && cost ? price - cost : null
 
   return {
@@ -115,6 +115,16 @@ const stock = computed(() => props.product
     ]
   : [])
 
+const normalPrice = computed(() => parseAmount(form.price) ? peso(parseAmount(form.price)) : '')
+
+/** "12 piece on hand · 2 damaged", or that the store never had it. */
+function inStoreText(id: number): string {
+  const row = props.product?.stores?.find(({ store_id }) => store_id === id)
+  if (!row?.is_stocked) return 'Not stocked here'
+
+  return [`${qty(row.qty_on_hand, unitName.value)} on hand`, row.qty_reserved && `${qty(row.qty_reserved)} reserved`, row.qty_damaged && `${qty(row.qty_damaged)} damaged`].filter(Boolean).join(' · ')
+}
+
 function historyText(change: PriceChange): string {
   if (change.old_price === null) {
     return `Created at ${peso(change.new_price)}`
@@ -143,13 +153,6 @@ async function addBrand(term: string) {
   }
 }
 
-/** "1,250.50" → 1250.5; blank or not a number → null. */
-function toNumber(value: string): number | null {
-  const number = Number.parseFloat(value.replaceAll(',', ''))
-
-  return Number.isNaN(number) ? null : number
-}
-
 async function save() {
   // Cleared pickers hold `undefined`, which JSON leaves out: the server needs `null` to clear them.
   const details = {
@@ -160,12 +163,11 @@ async function save() {
     unit: form.unit,
     barcode: form.barcode || null,
     is_decimal_qty: form.is_decimal_qty,
-    reorder_level: form.reorder_level ?? 0,
-    max_stock: form.max_stock ?? 0
+    stocks: productStocksBody(form.stocks, initial.stocks, props.product)
   }
   const current = props.product
-  const price = toNumber(form.price)
-  const minPrice = toNumber(form.min_price)
+  const price = parseAmount(form.price)
+  const minPrice = parseAmount(form.min_price)
   const newPrice = isNewPrice.value ? { price, min_price: minPrice ?? price ?? undefined } : {}
   const product = await run(() => current
     ? api.patch<Product>(`/products/${current.id}`, { ...details, ...newPrice })
@@ -173,13 +175,14 @@ async function save() {
         ...details,
         sku: form.sku,
         price,
-        average_cost: toNumber(form.average_cost),
-        min_price: minPrice,
-        opening_qty: form.opening_qty ?? null
+        average_cost: parseAmount(form.average_cost),
+        min_price: minPrice
       }))
   if (product && current) {
-    const isRepriced = product.price !== current.price || product.min_price !== current.min_price
-    const description = isRepriced ? `Price ${peso(product.price)}, minimum ${peso(product.min_price)}. Logged as ${product.price_history?.[0]?.number}.` : undefined
+    const [logged] = product.price_history ?? []
+    // Of the normal price and of one in a store, the newest is named.
+    const isRepriced = logged && current.price_history && logged.id !== current.price_history[0]?.id
+    const description = isRepriced ? `Price${logged.store ? ` in ${logged.store.name}` : ''} ${peso(logged.new_price)}, minimum ${peso(logged.new_min_price)}. Logged as ${logged.number}.` : undefined
     toast.add({ title: `${product.sku} saved`, description, color: 'success', icon: 'i-lucide-check' })
     emit('saved', product)
   } else if (product) {
@@ -405,7 +408,7 @@ async function save() {
               :key="change.id"
               class="flex justify-between gap-3 text-sm"
             >
-              <span class="text-muted">{{ shortDate(change.created_at) }} · {{ change.user?.name }}</span>
+              <span class="text-muted">{{ shortDate(change.created_at) }} · {{ change.user?.name }}<template v-if="change.store"> · {{ change.store.name }}</template></span>
               <span class="text-right font-semibold">{{ historyText(change) }}</span>
             </li>
           </ul>
@@ -413,7 +416,7 @@ async function save() {
       </UCollapsible>
     </UiFormSection>
 
-    <UiFormSection title="Stock">
+    <UiFormSection :title="hasBranches ? form.stocks.length > 1 ? 'Stock and price per store' : `Stock in ${form.stocks[0]?.name ?? 'your store'}` : 'Stock'">
       <template #heading>
         <UiStockBadge
           v-if="product"
@@ -445,54 +448,33 @@ async function save() {
           </dd>
         </div>
       </dl>
+      <!-- One store: its fields straight in the box. Several: a card each, with what is there now. -->
       <div
-        class="grid grid-cols-2 items-end gap-x-3 gap-y-5"
-        :class="product ? '' : 'sm:grid-cols-3'"
+        v-for="(row, index) in form.stocks"
+        :key="row.store_id"
+        :class="form.stocks.length > 1 ? 'flex flex-col gap-3 rounded-md bg-default p-4 ring ring-line' : ''"
       >
-        <UiField
-          :label="`Reorder at (${unitName})`"
-          info="Marked Low and suggested for ordering when available stock drops below this."
-          :error="error?.field('reorder_level')"
+        <div
+          v-if="form.stocks.length > 1"
+          class="flex flex-wrap items-baseline justify-between gap-x-3"
         >
-          <UInputNumber
-            v-model="form.reorder_level"
-            :min="0"
-            :step="qtyStep"
-            :step-snapping="!form.is_decimal_qty"
-            placeholder="0"
-            class="w-full"
-          />
-        </UiField>
-        <UiField
-          :label="`Max stock (${unitName})`"
-          info="Restock up to this. Suggested order = max − available − on order."
-          :error="error?.field('max_stock')"
-        >
-          <UInputNumber
-            v-model="form.max_stock"
-            :min="0"
-            :step="qtyStep"
-            :step-snapping="!form.is_decimal_qty"
-            placeholder="0"
-            class="w-full"
-          />
-        </UiField>
-        <UiField
-          v-if="!product"
-          :label="`Opening stock (${unitName})`"
-          class="max-sm:col-span-2"
-          info="What's on the shelf now. Posted once as an opening balance."
-          :error="error?.field('opening_qty')"
-        >
-          <UInputNumber
-            v-model="form.opening_qty"
-            :min="0"
-            :step="qtyStep"
-            :step-snapping="!form.is_decimal_qty"
-            placeholder="0"
-            class="w-full"
-          />
-        </UiField>
+          <h4 class="font-semibold">
+            {{ row.name }}
+          </h4>
+          <span
+            v-if="product"
+            class="text-sm text-muted"
+          >{{ inStoreText(row.store_id) }}</span>
+        </div>
+        <ProductsStoreFields
+          v-model="form.stocks[index]!"
+          :unit-name="unitName"
+          :step="qtyStep"
+          :is-new="!product"
+          :can-price="hasBranches"
+          :normal-price="normalPrice"
+          :error-of="field => error?.field(`stocks.${index}.${field}`)"
+        />
       </div>
       <UFormField
         v-if="supplierItems.length"

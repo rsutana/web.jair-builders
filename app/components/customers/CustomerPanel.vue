@@ -14,6 +14,8 @@ const allocations = ref<PaymentAllocation[]>([])
 const limit = ref('')
 const terms = ref(30)
 const { busy, error, run } = useAction()
+const { hasBranches } = useStores()
+const { chosen: storeChosen, mustChoose, isMissing: isStoreMissing, payload: inStore } = useStoreChoice()
 const print = usePrintWindow()
 
 watch(() => props.customer.id, () => {
@@ -61,6 +63,7 @@ function startLimit() {
 
 async function postPayment() {
   const result = await run(() => api.post<{ data: CustomerPayment, number: string, customer: CustomerDetail }>(`/customers/${props.customer.id}/payments`, {
+    ...inStore.value,
     amount: value.value, method: method.value, reference: reference.value || null
   }))
   if (result) {
@@ -151,7 +154,7 @@ async function saveLimit() {
         />
         <CustomersDayList
           v-else
-          :rows="invoiceRows(customer.invoices)"
+          :rows="invoiceRows(customer.invoices, hasBranches)"
         />
       </section>
 
@@ -166,12 +169,18 @@ async function saveLimit() {
         />
         <CustomersDayList
           v-else
-          :rows="customer.activity.map(activityRow)"
+          :rows="customer.activity.map(row => activityRow(row, hasBranches))"
         />
       </section>
     </template>
 
     <template v-else-if="mode === 'pay'">
+      <UiStoreField
+        v-if="mustChoose"
+        v-model="storeChosen"
+        label="Paid in"
+        :error="error?.field('store_id')"
+      />
       <UFormField
         label="Amount received"
         :error="tooMuch ? 'Amount is too high.' : error?.field('amount')"
@@ -246,7 +255,7 @@ async function saveLimit() {
         <UButton
           :label="value > 0 && !tooMuch ? `Post payment · ${peso(value)}` : tooMuch ? 'Amount is too high' : 'Enter an amount'"
           color="primary"
-          :disabled="value <= 0 || tooMuch"
+          :disabled="value <= 0 || tooMuch || isStoreMissing"
           :loading="busy"
           @click="postPayment"
         />

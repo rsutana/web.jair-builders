@@ -16,8 +16,11 @@ const debouncedSearch = refDebounced(search, 250)
 const page = ref(1)
 const ledgerPage = ref(1)
 const adjusting = ref<Product | null>(null)
-const pendingDamaged = ref<{ product: Product, action: 'restore' | 'write-off' } | null>(null)
+/** Damaged units of one product in one store. */
+interface DamagedRow { product: Product, store_id: number, store: string, qty: number, value: number }
+const pendingDamaged = ref<{ row: DamagedRow, action: 'restore' | 'write-off' } | null>(null)
 const { busy, run } = useAction()
+const { storeId, showsSeveral } = useStores()
 const adjustOpen = useOpenWhile(adjusting)
 const confirmOpen = useOpenWhile(pendingDamaged)
 
@@ -62,6 +65,10 @@ const onHandKey = computed(() => JSON.stringify(onHandQuery.value))
 watch(onHandKey, () => {
   page.value = 1
 })
+watch(storeId, () => {
+  page.value = 1
+  ledgerPage.value = 1
+})
 
 // Before the list: ids in the URL are checked against the catalog.
 await loadCatalog()
@@ -76,6 +83,16 @@ watch(stock, (list) => {
 })
 
 const { data: damaged, refresh: refreshDamaged } = await useAsyncData('stock-damaged', () => api.get<Paginated<Product>>('/products', { filter: 'damaged', per_page: 200 }))
+
+/** Under All stores a product can have damaged units in more than one: each is settled in its own store. */
+const damagedRows = computed<DamagedRow[]>(() => (damaged.value?.data ?? []).flatMap(product => (product.stores ?? [])
+  .filter(row => row.qty_damaged && (storeId.value === null || row.store_id === storeId.value))
+  .map(row => ({ product, store_id: row.store_id, store: row.name, qty: row.qty_damaged ?? 0, value: (row.qty_damaged ?? 0) * (product.average_cost ?? 0) }))))
+
+/** The product in each store that has it. */
+function perStore(product: Product) {
+  return (product.stores ?? []).filter(row => row.is_own && (row.is_stocked || row.is_low))
+}
 
 const { sections, tab } = useTabSections('/stock', () => [
   { label: 'Stock levels', items: [
@@ -99,15 +116,16 @@ watch(tab, (value) => {
   }
 })
 
-const ledgerColumns: TableColumn<StockMovement>[] = [
+const ledgerColumns = computed<TableColumn<StockMovement>[]>(() => [
   { accessorKey: 'created_at', header: 'When', meta: hideBelow.md },
   { accessorKey: 'reference_number', header: 'Document', meta: hideBelow['2xl'] },
   { accessorKey: 'type_label', header: 'Type', meta: hideBelow.md },
   { accessorKey: 'product', header: 'Product', meta: mainColumn },
+  ...(showsSeveral.value ? [{ accessorKey: 'store', header: 'Store', meta: hideBelow['2xl'] } satisfies TableColumn<StockMovement>] : []),
   { accessorKey: 'qty_change', header: () => h('span', { class: 'block text-right' }, 'Change') },
   { accessorKey: 'balance_after', header: () => h('span', { class: 'block text-right' }, 'Balance') },
   { accessorKey: 'user', header: 'By', meta: hideBelow.xl }
-]
+])
 
 function onHandClass(product: Product): string {
   return product.stock_status === 'out' ? 'text-error' : product.stock_status === 'low' ? 'text-warning' : ''
@@ -126,11 +144,11 @@ async function confirmDamaged() {
   if (!pendingDamaged.value) {
     return
   }
-  const { product, action } = pendingDamaged.value
+  const { row: { product, store_id, qty: amount, value }, action } = pendingDamaged.value
   await run(async () => {
-    const result = await api.post<ActionResult<Product>>(`/stock/damaged/${product.id}/${action}`)
+    const result = await api.post<ActionResult<Product>>(`/stock/damaged/${product.id}/${action}`, { store_id })
     toast.add({
-      title: action === 'restore' ? `${qty(product.qty_damaged, product.unit)} back to sellable stock` : `Wrote off ${qty(product.qty_damaged, product.unit)} (${peso(product.damaged_value)} at cost)`,
+      title: action === 'restore' ? `${qty(amount, product.unit)} back to sellable stock` : `Wrote off ${qty(amount, product.unit)} (${peso(value)} at cost)`,
       description: `Logged as ${result.number}`,
       color: 'success',
       icon: 'i-lucide-check'
@@ -198,13 +216,25 @@ async function confirmDamaged() {
               <div class="flex flex-col">
                 <span class="font-semibold whitespace-normal md:min-w-40 text-highlighted">{{ row.original.name }}</span>
                 <span class="text-sm whitespace-normal text-muted">{{ row.original.sku }}<span class="md:hidden"> · reorder at {{ qty(row.original.reorder_level, row.original.unit) }}</span></span>
+                <!-- One store low hides easily behind the total of the others. -->
+                <span
+                  v-if="showsSeveral"
+                  class="flex flex-wrap gap-x-3 text-sm"
+                >
+                  <span
+                    v-for="store in perStore(row.original)"
+                    :key="store.store_id"
+                    class="whitespace-nowrap"
+                    :class="store.is_out ? 'text-error' : store.is_low ? 'text-warning' : 'text-muted'"
+                  >{{ store.name }} <strong>{{ qty(store.qty_on_hand) }}</strong></span>
+                </span>
               </div>
             </template>
             <template #qty_on_hand-cell="{ row }">
               <span
                 class="block text-right font-bold"
                 :class="onHandClass(row.original)"
-              >{{ qty(row.original.qty_on_hand, row.original.unit) }}</span>
+              >{{ row.original.stock_status === 'not_stocked' && !row.original.qty_on_hand ? 'Not stocked' : qty(row.original.qty_on_hand, row.original.unit) }}</span>
               <span
                 v-if="row.original.qty_reserved"
                 class="block text-right text-sm text-muted"
@@ -270,6 +300,10 @@ async function confirmDamaged() {
               </template>
               <template #product-cell="{ row }">
                 <span class="block whitespace-normal md:min-w-32">{{ row.original.product?.name }}</span>
+                <span
+                  v-if="showsSeveral"
+                  class="block text-sm text-muted 2xl:hidden"
+                >{{ row.original.store?.name }}</span>
                 <span class="block text-sm whitespace-normal md:hidden">{{ row.original.type_label }} · {{ when(row.original.created_at) }}</span>
                 <span
                   v-if="row.original.reference_number"
@@ -279,6 +313,9 @@ async function confirmDamaged() {
                   v-if="row.original.user || row.original.note"
                   class="block text-sm whitespace-normal xl:hidden"
                 >{{ [row.original.user?.name, row.original.note].filter(Boolean).join(' · ') }}</span>
+              </template>
+              <template #store-cell="{ row }">
+                {{ row.original.store?.name }}
               </template>
               <template #qty_change-cell="{ row }">
                 <span
@@ -323,33 +360,33 @@ async function confirmDamaged() {
           class="flex flex-col gap-3"
         >
           <UEmpty
-            v-if="!damaged?.data.length"
+            v-if="!damagedRows.length"
             icon="i-lucide-shield-check"
             title="Nothing in Damaged"
             description="Damaged returns and receipts land here for review."
           />
           <div
-            v-for="product in damaged?.data ?? []"
-            :key="product.id"
+            v-for="row in damagedRows"
+            :key="`${row.product.id}-${row.store_id}`"
             class="flex flex-wrap items-center gap-4 rounded-2xl bg-default p-4 ring ring-line"
           >
             <div class="flex min-w-0 flex-1 flex-col max-sm:basis-full">
-              <span class="font-semibold">{{ product.name }}</span>
-              <span class="text-sm text-muted">{{ qty(product.qty_damaged, product.unit) }} damaged · {{ peso(product.damaged_value) }} at cost</span>
+              <span class="font-semibold">{{ row.product.name }}</span>
+              <span class="text-sm text-muted"><template v-if="showsSeveral">{{ row.store }} · </template>{{ qty(row.qty, row.product.unit) }} damaged · {{ peso(row.value) }} at cost</span>
             </div>
             <UButton
               label="Back to sellable"
               icon="i-lucide-undo-2"
               color="success"
               variant="outline"
-              @click="pendingDamaged = { product, action: 'restore' }"
+              @click="pendingDamaged = { row, action: 'restore' }"
             />
             <UButton
               label="Write off"
               icon="i-lucide-trash-2"
               color="error"
               variant="outline"
-              @click="pendingDamaged = { product, action: 'write-off' }"
+              @click="pendingDamaged = { row, action: 'write-off' }"
             />
           </div>
         </div>
@@ -375,7 +412,7 @@ async function confirmDamaged() {
     <UModal
       v-model:open="confirmOpen"
       :title="pendingDamaged?.action === 'restore' ? 'Move back to sellable stock?' : 'Write off damaged units?'"
-      :description="pendingDamaged ? `${qty(pendingDamaged.product.qty_damaged, pendingDamaged.product.unit)} of ${pendingDamaged.product.name}` + (pendingDamaged.action === 'write-off' ? ` (${peso(pendingDamaged.product.damaged_value)} at cost) leave the books.` : ' passed inspection.') : ''"
+      :description="pendingDamaged ? `${qty(pendingDamaged.row.qty, pendingDamaged.row.product.unit)} of ${pendingDamaged.row.product.name}${showsSeveral ? ` in ${pendingDamaged.row.store}` : ''}` + (pendingDamaged.action === 'write-off' ? ` (${peso(pendingDamaged.row.value)} at cost) leave the books.` : ' passed inspection.') : ''"
     >
       <template #footer>
         <div class="flex w-full justify-end gap-2">

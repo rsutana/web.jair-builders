@@ -16,6 +16,7 @@ const TILES = [
 ] as const
 
 const api = useApi()
+const { showsSeveral } = useStores()
 const { data: today, error, refresh } = useAsyncData('time-today', () => api.get<TimeToday>('/time-records/today'))
 
 const tiles = computed(() => TILES.map(tile => ({ ...tile, people: today.value?.people.filter(({ state }) => state === tile.state) ?? [] })))
@@ -31,6 +32,11 @@ useIntervalFn(() => {
 watch(visibility, (now) => {
   if (now === 'visible') refresh()
 })
+
+/** "Since 8:02 AM · Antipolo" */
+function line(person: TimeTodayPerson): string {
+  return showsSeveral.value && person.store ? `${times(person)} · ${person.store}` : times(person)
+}
 
 function times(person: TimeTodayPerson): string {
   switch (person.state) {
@@ -140,7 +146,7 @@ defineExpose({ refresh })
               <span
                 class="text-sm"
                 :class="person.state === 'done' && !person.last_out ? 'text-error' : 'text-muted'"
-              >{{ times(person) }}</span>
+              >{{ line(person) }}</span>
               <NuxtLink
                 v-if="person.mobile"
                 :to="`tel:${person.mobile}`"

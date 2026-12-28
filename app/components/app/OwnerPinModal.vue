@@ -12,6 +12,8 @@ const props = withDefaults(defineProps<{
   title?: string
   /** Use this reason and skip the choice (e.g. the void reason already chosen). */
   presetReason?: string | null
+  /** The store it is approved in; a sale named in the requirement has its own. */
+  storeId?: number
 }>(), { title: 'Owner authorization', presetReason: null })
 
 const open = defineModel<boolean>('open', { default: false })
@@ -56,6 +58,7 @@ async function submit(typed: string) {
 
     for (const need of props.requirements) {
       list.push(await api.post<OwnerAuthorization>('/authorizations', {
+        store_id: props.storeId,
         pin: typed,
         action: need.action,
         reason: reason.value,

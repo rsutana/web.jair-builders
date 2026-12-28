@@ -18,8 +18,14 @@ const { sale, store, error, isReprint } = usePrintableSale()
         <div v-if="store.business_tagline">
           {{ store.business_tagline }}
         </div>
+        <div v-if="store.branch">
+          {{ store.branch }}
+        </div>
         <div v-if="store.address">
           {{ store.address }}
+        </div>
+        <div v-if="store.phone">
+          Tel. {{ store.phone }}
         </div>
         <div v-if="store.tin">
           {{ store.is_vat_registered ? 'VAT Reg' : 'Non-VAT Reg' }} TIN {{ store.tin }}

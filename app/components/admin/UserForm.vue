@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Role, User } from '~/types/api'
+import type { Role, Store, User } from '~/types/api'
 
 export interface UserSecret {
   name: string
@@ -8,7 +8,7 @@ export interface UserSecret {
 }
 
 /** Adds a user, or edits the given one. `saved` carries the password or PIN to hand over, if there is a new one. */
-const props = defineProps<{ user?: User | null, roles: Role[] }>()
+const props = defineProps<{ user?: User | null, roles: Role[], stores: Store[] }>()
 const emit = defineEmits<{ saved: [secret: UserSecret | null], cancel: [] }>()
 
 const api = useApi()
@@ -24,7 +24,8 @@ const form = reactive({
   mobile: mobileNumber(props.user?.mobile),
   emergency_contact_name: props.user?.emergency_contact_name ?? '',
   emergency_contact_mobile: mobileNumber(props.user?.emergency_contact_mobile),
-  notes: props.user?.notes ?? ''
+  notes: props.user?.notes ?? '',
+  store_ids: [...(props.user?.store_ids ?? [])]
 })
 
 const role = computed(() => props.roles.find(({ code }) => code === form.role))
@@ -34,6 +35,18 @@ const canApprove = computed(() => role.value?.permissions.includes('authorize-ov
 const roleOptions = computed(() => props.roles
   .filter(({ code, is_active, is_app_login }) => props.user ? code === props.user.role || (is_active && is_app_login === props.user.signs_in_with_pin) : is_active)
   .map(option => ({ ...toTile(option), icon: option.icon ?? 'i-lucide-user-cog' })))
+
+const seesAllStores = computed(() => role.value?.permissions.includes('view-all-stores') ?? false)
+/** Closed stores only while the person still belongs to them. */
+const storeItems = computed(() => props.stores
+  .filter(({ id, is_active }) => is_active || props.user?.store_ids?.includes(id))
+  .map(({ id, name, is_active }) => ({ value: id, label: is_active ? name : `${name} (closed)` })))
+/** With one store there is nothing to choose: the server puts everyone there. */
+const picksStores = computed(() => props.stores.length > 1 && !seesAllStores.value)
+
+function toggleStore(id: number, isOn: boolean) {
+  form.store_ids = isOn ? [...form.store_ids, id] : form.store_ids.filter(current => current !== id)
+}
 
 const hasLogin = ref(props.user ? props.user.has_app_login : true)
 /** The new temporary PIN; empty while an existing one stays. */
@@ -58,6 +71,7 @@ async function save() {
     emergency_contact_name: form.emergency_contact_name || null,
     emergency_contact_mobile: form.emergency_contact_mobile || null,
     notes: form.notes || null,
+    ...(picksStores.value ? { store_ids: form.store_ids } : {}),
     ...(isAppLogin.value ? { mobile: form.mobile || null } : { email: form.email || null }),
     ...loginPinChange.value
   }
@@ -116,6 +130,30 @@ async function save() {
           label="Role"
         />
       </UFormField>
+      <UiField
+        v-if="picksStores"
+        label="Works in"
+        required
+        info="They see and change only these stores. Someone in several picks one when they open the counter or time in."
+        :error="error?.field('store_ids')"
+      >
+        <div
+          role="group"
+          aria-label="Works in"
+          class="grid gap-2 sm:grid-cols-2"
+        >
+          <UCheckbox
+            v-for="store in storeItems"
+            :key="store.value"
+            :label="store.label"
+            :model-value="form.store_ids.includes(store.value)"
+            variant="card"
+            color="secondary"
+            :ui="{ root: 'items-center bg-default p-3' }"
+            @update:model-value="isOn => toggleStore(store.value, isOn === true)"
+          />
+        </div>
+      </UiField>
       <UFormField
         v-if="isAppLogin"
         label="Mobile number"

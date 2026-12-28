@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Report, ReportLibraryItem } from '~/types/api'
-import { formatCell } from '~/utils/report-format'
+import { formatCell, isDocumentNumber } from '~/utils/report-format'
 
 definePageMeta({ permission: 'view-reports' })
 
@@ -120,7 +120,10 @@ function printIt() {
               class="text-muted"
               :class="report.periodic ? 'basis-full' : 'grow basis-80 max-sm:basis-full'"
             >
-              {{ report.description }}
+              <strong
+                v-if="report.store"
+                class="font-semibold text-highlighted"
+              >{{ report.store }} · </strong>{{ report.description }}
             </p>
             <UiChipGroup
               v-if="report.periodic"
@@ -198,7 +201,7 @@ function printIt() {
                     v-for="(column, position) in report.columns"
                     :key="column.key"
                     class="px-3 py-2.5"
-                    :class="[position ? '' : 'max-md:sticky max-md:start-0 max-md:max-w-40 max-md:bg-default', column.align === 'right' ? 'text-right' : '', column.strong ? 'font-bold' : '', column.strong && row.tone ? tone(String(row.tone)) : '']"
+                    :class="[position ? '' : 'max-md:sticky max-md:start-0 max-md:max-w-40 max-md:bg-default', column.align === 'right' ? 'text-right' : '', column.strong ? 'font-bold' : '', column.strong && row.tone ? tone(String(row.tone)) : '', isDocumentNumber(row[column.key]) ? 'min-w-32 2xl:whitespace-nowrap' : '']"
                   >
                     {{ formatCell(row[column.key], column.type, row.unit as string | undefined) }}
                   </td>

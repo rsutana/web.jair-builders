@@ -12,10 +12,13 @@ function readCookie(name: string): string | null {
 /**
  * The only way screens talk to the Laravel API. Sends the Sanctum session cookie and
  * XSRF header, turns every failure into an ApiError, and sends a 401 back to sign-in.
+ * The store picked in the sidebar goes along as `store_id`; one in the query or body wins.
  */
 export function useApi() {
   const config = useRuntimeConfig()
   const base = config.public.apiBase as string
+  const { storeId } = useStores()
+  const inStore = <Q extends object>(query?: Q) => ({ ...(storeId.value ? { store_id: storeId.value } : {}), ...query })
 
   async function ensureCsrf(force = false): Promise<void> {
     if (!force && readCookie('XSRF-TOKEN')) {
@@ -32,6 +35,7 @@ export function useApi() {
     credentials: 'include',
     headers: { Accept: 'application/json' },
     async onRequest({ options }) {
+      options.query = inStore(options.query)
       const method = (options.method ?? 'GET').toUpperCase()
 
       if (method !== 'GET' && method !== 'HEAD') {
@@ -76,6 +80,10 @@ export function useApi() {
     patch: <T>(url: string, body?: unknown) => request<T>(url, { method: 'PATCH', body: body as never }),
     del: <T>(url: string) => request<T>(url, { method: 'DELETE' }),
     /** Absolute URL for downloads (CSV) opened in a new tab with the session cookie. */
-    url: (path: string, query?: Record<string, string>) => `${base}/api/v1${path}${query ? '?' + new URLSearchParams(query).toString() : ''}`
+    url: (path: string, query?: Record<string, string>) => {
+      const search = new URLSearchParams(Object.entries(inStore(query)).map(([key, value]) => [key, String(value)])).toString()
+
+      return `${base}/api/v1${path}${search ? `?${search}` : ''}`
+    }
   }
 }

@@ -47,9 +47,18 @@ describe('useNavigation for an employee', () => {
   })
 })
 
+describe('useNavigation with branches', () => {
+  it.each([[true, ['/transfers']], [false, []]])('shows Transfers when the company has several stores (%s)', (has_several_stores, expected) => {
+    useAuthStore().setUser({ permissions: ['transfer-stock'], has_several_stores } as User)
+
+    expect(useNavigation().items.value.map(item => item.to)).toEqual(expected)
+  })
+})
+
 describe('useHasBackOffice', () => {
   it.each([
     ['a clerk', ['use-pos', 'view-own-sales', 'create-returns', 'quick-add-customers'], false],
+    ['a clerk who sends goods', ['use-pos', 'view-own-sales', 'transfer-stock'], false],
     ['the owner', ['use-pos', 'view-own-sales', 'view-all-sales', 'view-reports', 'manage-settings'], true],
     ['a stock keeper', ['view-own-sales', 'manage-stock'], true]
   ])('for %s with %j is %s', (_who, permissions, expected) => {

@@ -8,6 +8,7 @@ const emit = defineEmits<{ commit: [qty: number, discountPct: number], remove: [
 const auth = useAuthStore()
 const { settings } = useStoreSettings()
 const toast = useToast()
+const { counter } = useCounterStore()
 const buffer = ref('')
 const discount = ref(0)
 
@@ -21,6 +22,8 @@ watch(open, (value) => {
 const limit = computed(() => settings.value?.clerk_discount_limit ?? 5)
 const discountOptions = [0, 2, 5, 10, 15].map(value => ({ value, label: value ? `${value}%` : 'None' }))
 const value = computed(() => Number.parseFloat(buffer.value) || 0)
+/** What the others have, to send the customer there or ask for a transfer. */
+const elsewhere = computed(() => props.product?.stores?.filter(store => store.store_id !== counter.value?.id && store.qty_available > 0) ?? [])
 const overStock = computed(() => props.product ? value.value > props.product.qty_available : false)
 
 function commit() {
@@ -38,7 +41,7 @@ function commit() {
   <UModal
     v-model:open="open"
     :title="product?.name"
-    :description="product ? `${peso(product.price)} per ${product.unit} · ${qty(product.qty_available, product.unit)} available` : ''"
+    :description="product ? `${peso(product.selling.price)} per ${product.unit} · ${qty(product.qty_available, product.unit)} available` : ''"
     :ui="{ content: 'max-w-3xl' }"
   >
     <template #body>
@@ -64,12 +67,27 @@ function commit() {
             :description="auth.canApprove ? 'You can override; it will be logged.' : 'Selling it needs the Owner PIN.'"
           />
           <UAlert
-            v-if="product.wholesale_price && product.wholesale_min_qty"
+            v-if="product.selling.wholesale_price && product.selling.wholesale_min_qty"
             color="success"
             variant="soft"
             icon="i-lucide-tags"
-            :title="`Wholesale ${peso(product.wholesale_price)} from ${qty(product.wholesale_min_qty, product.unit)}`"
+            :title="`Wholesale ${peso(product.selling.wholesale_price)} from ${qty(product.selling.wholesale_min_qty, product.unit)}`"
           />
+          <section
+            v-if="elsewhere.length"
+            class="flex flex-col gap-1 rounded-xl bg-sand p-3"
+          >
+            <h3 class="text-sm font-semibold text-muted">
+              In other stores
+            </h3>
+            <div
+              v-for="store in elsewhere"
+              :key="store.store_id"
+              class="flex justify-between gap-3 text-[15px]"
+            >
+              <span>{{ store.name }}</span><span class="font-semibold">{{ qty(store.qty_available, product.unit) }}</span>
+            </div>
+          </section>
           <div class="flex flex-col gap-2">
             <span class="text-[15px] font-semibold">Discount on this line</span>
             <UiChipGroup

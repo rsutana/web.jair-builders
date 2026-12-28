@@ -20,6 +20,7 @@ interface PendingChange {
  */
 export const usePosStore = defineStore('pos', () => {
   const api = useApi()
+  const { counter } = useCounterStore()
   const lines = ref<CartLine[]>([])
   const customer = ref<Customer | null>(null)
   const walkIn = ref<Customer | null>(null)
@@ -31,6 +32,8 @@ export const usePosStore = defineStore('pos', () => {
   let sequence = 0
 
   const isEmpty = computed(() => lines.value.length === 0)
+  /** Sent with everything the counter does. */
+  const inStore = computed<{ store_id?: number }>(() => counter.value ? { store_id: counter.value.id } : {})
   const payload = computed<CartLineInput[]>(() => lines.value.map(line => ({ product_id: line.product.id, qty: line.qty, discount_pct: line.discount_pct })))
   const quoteLine = (productId: number) => quote.value?.lines.find(line => line.product_id === productId)
 
@@ -50,7 +53,7 @@ export const usePosStore = defineStore('pos', () => {
     const current = ++sequence
     quoting.value = true
     try {
-      const result = await api.post<SaleQuote>('/pos/quote', { customer_id: customer.value.id, lines: payload.value })
+      const result = await api.post<SaleQuote>('/pos/quote', { ...inStore.value, customer_id: customer.value.id, lines: payload.value })
 
       if (current !== sequence) {
         return
@@ -139,6 +142,6 @@ export const usePosStore = defineStore('pos', () => {
 
   return {
     lines, customer, walkIn, quote, quoting, authorizations, pending, notice,
-    isEmpty, payload, quoteLine, setLine, addOne, approvePending, cancelPending, setCustomer, restore, clear
+    isEmpty, payload, inStore, quoteLine, setLine, addOne, approvePending, cancelPending, setCustomer, restore, clear
   }
 })

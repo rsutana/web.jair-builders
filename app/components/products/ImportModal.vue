@@ -9,6 +9,7 @@ const toast = useToast()
 const file = ref<File | null>(null)
 const result = ref<ImportResult | null>(null)
 const { busy: loading, run } = useAction()
+const { chosen: storeChosen, mustChoose, isMissing: isStoreMissing, target } = useStoreChoice()
 
 watch(open, (value) => {
   if (value) {
@@ -23,6 +24,9 @@ async function upload() {
   }
   const body = new FormData()
   body.append('file', file.value)
+  if (target.value) {
+    body.append('store_id', String(target.value))
+  }
   const imported = await run(() => api.post<ImportResult>('/products/import', body))
   if (imported) {
     const { imported: added, skipped, errors } = imported
@@ -58,6 +62,11 @@ async function upload() {
           variant="link"
           color="secondary"
           class="self-start px-0"
+        />
+        <UiStoreField
+          v-if="mustChoose"
+          v-model="storeChosen"
+          info="Opening stock, reorder levels and max stock in the file go to this store. The products and prices are for every store."
         />
         <UFileUpload
           v-model="file"
@@ -102,7 +111,7 @@ async function upload() {
           label="Import"
           color="primary"
           :loading="loading"
-          :disabled="!file"
+          :disabled="!file || isStoreMissing"
           @click="upload"
         />
       </div>

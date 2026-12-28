@@ -7,6 +7,7 @@ const api = useApi()
 const toast = useToast()
 const creating = ref(false)
 const { run } = useAction()
+const { showsSeveral } = useStores()
 
 const { data, status, refresh } = await useAsyncData('purchase-orders', () => api.get<Paginated<PurchaseOrder>>('/purchase-orders'))
 
@@ -77,7 +78,7 @@ function onSaved() {
               variant="soft"
             />
           </div>
-          <span class="text-[15px] font-semibold">{{ order.supplier?.name }}</span>
+          <span class="text-[15px] font-semibold">{{ order.supplier?.name }}<template v-if="showsSeveral"> → {{ order.store?.name }}</template></span>
           <span class="text-sm text-muted">
             {{ order.ordered_at ? `Ordered ${shortDate(order.ordered_at)}` : 'Draft' }}{{ order.due_date ? ` · due ${shortDate(order.due_date)}` : '' }} · {{ order.line_count }} line(s) · {{ peso(order.total) }}
           </span>

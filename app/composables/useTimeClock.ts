@@ -27,11 +27,13 @@ export function useTimeClock(locate: () => Promise<GeolocationPosition> = curren
     if (now === 'visible') refresh()
   })
 
-  async function punch(type: TimePunchType): Promise<TimeClockStatus> {
+  /** `storeId`: where they work, for a time in by someone with several stores. */
+  async function punch(type: TimePunchType, storeId?: number): Promise<TimeClockStatus> {
     const { coords } = await locate()
     try {
       status.value = await api.post<TimeClockStatus>('/time-clock/punches', {
         type,
+        ...(storeId ? { store_id: storeId } : {}),
         latitude: coords.latitude,
         longitude: coords.longitude,
         accuracy_m: coords.accuracy,

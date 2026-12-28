@@ -7,6 +7,7 @@ const api = useApi()
 const auth = useAuthStore()
 const range = ref<'today' | 'week' | 'mtd'>('today')
 const selectedBar = ref(6)
+const { store, canPick, pick } = useStores()
 
 const { data, status } = await useAsyncData('dashboard', () => api.get<DashboardSummary>('/dashboard', { range: range.value }), { watch: [range] })
 
@@ -68,7 +69,9 @@ const attentionOpen = ref(false)
     </template>
 
     <p class="-mt-2 text-muted">
-      Main store · {{ data?.range_label }} · figures exclude VAT
+      <template v-if="canPick">
+        {{ store?.name ?? 'All stores' }} ·
+      </template>{{ data?.range_label }} · figures exclude VAT
     </p>
 
     <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
@@ -116,6 +119,64 @@ const attentionOpen = ref(false)
         </span>
       </div>
     </div>
+
+    <section
+      v-if="data?.by_store.length"
+      class="flex flex-col gap-2 rounded-2xl bg-default p-4 ring ring-line sm:p-5"
+    >
+      <h2 class="font-display text-xl font-bold">
+        By store
+      </h2>
+      <table class="w-full text-[15px]">
+        <thead>
+          <tr class="border-b border-line text-left text-sm text-muted *:py-2 *:font-semibold *:not-first:ps-3 *:not-first:text-right">
+            <th class="w-full md:w-auto">
+              Store
+            </th><th>
+              Net sales
+            </th><th class="max-md:hidden">
+              Gross profit
+            </th><th class="max-md:hidden">
+              Sales
+            </th><th class="max-md:hidden">
+              Stock value
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="row in data.by_store"
+            :key="row.store_id"
+            class="border-b border-muted last:border-b-0 *:not-first:ps-3 *:not-first:text-right"
+          >
+            <td class="py-1">
+              <UButton
+                :label="row.store"
+                color="secondary"
+                variant="link"
+                class="px-0 text-left font-semibold"
+                :ui="{ label: 'whitespace-normal' }"
+                :aria-label="`Show only ${row.store}`"
+                @click="pick(row.store_id)"
+              />
+              <span class="block pb-1 text-sm text-muted md:hidden">{{ row.sales }} sales · profit {{ peso(row.profit) }}<br>Stock {{ peso(row.stock_value) }}</span>
+            </td>
+            <td class="font-bold whitespace-nowrap">
+              {{ peso(row.net) }}
+            </td>
+            <td class="max-md:hidden">
+              {{ peso(row.profit) }}
+            </td>
+            <td class="max-md:hidden">
+              {{ row.sales }}
+            </td>
+            <td class="max-md:hidden">
+              {{ peso(row.stock_value) }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
 
     <div class="grid gap-4 xl:grid-cols-[2fr_1fr]">
       <section class="flex flex-col gap-3 rounded-2xl bg-default p-4 ring ring-line sm:p-5">
@@ -224,14 +285,16 @@ const attentionOpen = ref(false)
             <tbody>
               <tr
                 v-for="row in data?.reorder ?? []"
-                :key="row.product_id"
+                :key="`${row.product_id}-${row.store?.id}`"
                 class="border-b border-muted"
               >
                 <td class="py-2">
                   <div class="font-semibold">
                     {{ row.name }}
                   </div><div class="text-sm text-muted">
-                    {{ row.sku }}<span class="md:hidden"> · reorder at {{ qty(row.reorder_level, row.unit) }}</span>
+                    {{ row.sku }}<template v-if="row.store">
+                      · {{ row.store.name }}
+                    </template><span class="md:hidden"> · reorder at {{ qty(row.reorder_level, row.unit) }}</span>
                   </div>
                 </td>
                 <td

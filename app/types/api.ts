@@ -9,6 +9,32 @@ export type UserRole = string
 /** Permission code from the `permissions` table. */
 export type Permission = string
 
+/** A store of the signed-in user. */
+export interface UserStore {
+  id: number
+  code: string
+  name: string
+  is_active: boolean
+}
+
+/** Just enough to name the store of a record. */
+export interface StoreRef {
+  id: number
+  name: string
+  code?: string
+}
+
+/** GET /stores. Everything after `is_active` only for people who manage settings. */
+export interface Store extends UserStore {
+  address?: string | null
+  phone?: string | null
+  tin?: string | null
+  receipt_footer?: string | null
+  /** A document number has the code in it. */
+  is_code_locked?: boolean
+  user_count?: number
+}
+
 export interface User {
   id: number
   name: string
@@ -32,6 +58,12 @@ export interface User {
   emergency_contact_mobile?: string | null
   notes?: string | null
   last_login_at: string | null
+  /** Where they work, for people who manage users. */
+  store_ids?: number[]
+  /** Own profile only: the stores to pick from, closed ones last. */
+  stores?: UserStore[]
+  /** Own profile only: the company has more than one store. */
+  has_several_stores?: boolean
   permissions?: Permission[]
 }
 
@@ -83,7 +115,7 @@ export interface ActionResult<T> {
 
 /** Code from the `units` table. */
 export type Unit = string
-export type StockStatus = 'in_stock' | 'low' | 'out' | 'new'
+export type StockStatus = 'in_stock' | 'low' | 'out' | 'not_stocked' | 'new'
 
 export interface Category {
   id: number
@@ -120,10 +152,38 @@ export interface PriceChange {
   new_price: number
   old_min_price: number | null
   new_min_price: number | null
+  /** `null`: the normal price. */
+  store?: StoreRef | null
   user?: { id: number, name: string }
   created_at: string | null
 }
 
+export interface PriceSet {
+  price: number
+  min_price: number
+  wholesale_price: number | null
+  wholesale_min_qty: number | null
+}
+
+/** A product in one store. For stores the user doesn't work in only what they can sell. */
+export interface ProductStoreRow {
+  store_id: number
+  name: string
+  is_own: boolean
+  is_stocked: boolean
+  qty_available: number
+  qty_on_hand?: number
+  qty_reserved?: number
+  qty_damaged?: number
+  reorder_level?: number
+  max_stock?: number
+  is_low?: boolean
+  is_out?: boolean
+  /** The store's own prices; `null` = the normal ones. */
+  prices?: PriceSet | null
+}
+
+/** Quantities and levels are those of the picked store, or of all the user's stores together. */
 export interface Product {
   id: number
   sku: string
@@ -136,10 +196,14 @@ export interface Product {
   preferred_supplier_id: number | null
   unit: Unit
   barcode: string | null
+  /** The normal prices; `selling` is what the picked store asks. */
   price: number
   wholesale_price: number | null
   wholesale_min_qty: number | null
   min_price: number
+  selling: PriceSet & { is_store_price: boolean }
+  has_store_prices: boolean
+  stores?: ProductStoreRow[]
   reorder_level: number
   max_stock: number
   qty_on_hand: number
@@ -192,6 +256,7 @@ export interface StockMovement {
   balance_after: number
   reference_number: string | null
   note: string | null
+  store?: StoreRef
   product?: { id: number, sku: string, name: string, unit: Unit }
   user?: { id: number, name: string } | null
   created_at: string | null
@@ -311,6 +376,8 @@ export interface Sale {
   number: string
   status: string
   display_status: SaleDisplayStatus
+  /** Blank details are those of the business. */
+  store?: StoreRef & { address?: string | null, phone?: string | null, tin?: string | null, receipt_footer?: string | null }
   customer?: { id: number, name: string, is_system: boolean }
   cashier?: { id: number, name: string }
   payment_method: PaymentMethod
@@ -391,6 +458,7 @@ export interface GoodsReceipt {
   number: string
   purchase_order_id: number | null
   purchase_order_number?: string | null
+  store?: StoreRef
   supplier?: { id: number, name: string }
   delivery_receipt_no: string
   supplier_invoice_no: string | null
@@ -407,6 +475,7 @@ export interface PurchaseOrder {
   number: string
   status: PurchaseOrderStatus
   status_label: string
+  store?: StoreRef
   supplier?: { id: number, name: string }
   ordered_at: string | null
   due_date: string | null
@@ -421,6 +490,7 @@ export interface PurchaseOrder {
 }
 
 export interface ReorderSuggestion {
+  store_id: number
   product: Product
   available: number
   on_order: number
@@ -453,6 +523,7 @@ export interface ReceiptPreview {
 export interface CustomerInvoice {
   id: number
   number: string
+  store?: StoreRef
   at: string | null
   date: string | null
   due_date: string | null
@@ -465,6 +536,7 @@ export interface CustomerInvoice {
 export interface CustomerActivity {
   at: string | null
   number: string
+  store?: string
   /** "Cash", "Charged to account", "Payment · Check BDO 0012" */
   label: string
   amount: number
@@ -516,7 +588,9 @@ export interface DashboardSummary {
   }
   daily: { date: string, label: string, net: number, is_today: boolean }[]
   attention: { tag: string, tone: 'warning' | 'error' | 'info', title: string, sub: string, link: string }[]
-  reorder: { product_id: number, sku: string, name: string, unit: Unit, available: number, reorder_level: number, on_order: number }[]
+  /** Per store when the figures cover several. */
+  by_store: { store_id: number, store: string, sales: number, net: number, profit: number, stock_value: number }[]
+  reorder: { product_id: number, store: StoreRef | null, sku: string, name: string, unit: Unit, available: number, reorder_level: number, on_order: number }[]
   collected_today: { rows: { label: string, amount: number }[], total: number }
   top_sellers: { name: string, net: number }[]
 }
@@ -538,6 +612,8 @@ export interface Report {
   periodic: boolean
   period: string | null
   period_label: string
+  /** Whose figures, `null` while there is one store. */
+  store: string | null
   description: string
   columns: ReportColumn[]
   rows: Record<string, string | number | null>[]
@@ -610,6 +686,7 @@ export interface Lookups {
   'sale-statuses': LookupList
   'stock-buckets': LookupList
   'stock-movement-types': LookupList
+  'transfer-statuses': LookupList
   'time-punch-types': LookupList
   'time-entry-types': LookupList<TimeEntryTypeRow>
   'roles': LookupList
@@ -650,6 +727,8 @@ export interface TimeClockStatus {
   state: 'out' | 'working' | 'on_break'
   since: string | null
   shift_started_at: string | null
+  /** Where they timed in. */
+  store?: StoreRef | null
   /** What may be tapped now, in order. */
   actions: TimePunchType[]
   server_time: string
@@ -682,6 +761,8 @@ export interface TimeEmployee {
 
 /** One person on the board of today (GET /time-records/today). */
 export interface TimeTodayPerson extends TimeEmployee {
+  /** Where they timed in last today. */
+  store?: string | null
   mobile: string | null
   state: 'working' | 'on_break' | 'done' | 'not_in'
   /** Start of the work or break that is running. */
@@ -701,6 +782,7 @@ export interface TimeEntry {
   id: number
   /** Day the shift started (YYYY-MM-DD), also for entries after midnight. */
   work_date: string
+  store?: string | null
   type: string
   type_label: string
   is_counted: boolean
@@ -725,4 +807,39 @@ export interface TimeEntryList extends Paginated<TimeEntry> {
     missing_count: number
     employees?: TimeEmployee[]
   }
+}
+
+export interface StockTransferLine {
+  id: number
+  product_id: number
+  sku: string
+  name: string
+  unit: Unit
+  is_decimal_qty: boolean
+  qty_sent: number
+  qty_received: number
+  qty_damaged: number
+  /** 0 until it was received. */
+  qty_missing: number
+}
+
+export interface StockTransfer {
+  id: number
+  number: string
+  /** Code from `transfer_statuses`: in_transit, received, cancelled. */
+  status: string
+  status_label: string
+  from_store: StoreRef
+  to_store: StoreRef
+  note: string | null
+  closing_note: string | null
+  sent_by: string
+  closed_by: string | null
+  line_count: number
+  has_missing: boolean
+  lines: StockTransferLine[]
+  can_receive: boolean
+  can_cancel: boolean
+  created_at: string | null
+  closed_at: string | null
 }

@@ -32,6 +32,8 @@ const lines = ref<CountLine[]>([])
 const preview = ref<ReceiptPreview | null>(null)
 const receipt = ref<GoodsReceipt | null>(null)
 const { busy, run } = useAction()
+const { chosen: storeChosen, mustChoose, isMissing: isStoreMissing, payload: inStore } = useStoreChoice()
+const { hasBranches } = useStores()
 const { term: productSearch, results: productResults, clear: clearSearch } = useProductSearch()
 
 onMounted(async () => {
@@ -81,6 +83,8 @@ const steps = computed(() => [
 function payload(isPreview: boolean) {
   return {
     preview: isPreview,
+    // An order knows its store.
+    ...(isDirect ? inStore.value : {}),
     supplier_id: isDirect ? supplierId.value : undefined,
     delivery_receipt_no: dr.value.trim() || null,
     supplier_invoice_no: invoice.value.trim() || null,
@@ -126,7 +130,7 @@ const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, 
 <template>
   <AppPagePanel
     :title="isDirect ? 'Direct receipt' : `Receive ${order?.number ?? ''}`"
-    :description="isDirect ? 'Goods that arrived without a purchase order.' : `${order?.supplier?.name ?? ''} · receiving into Main store`"
+    :description="isDirect ? 'Goods that arrived without a purchase order.' : [order?.supplier?.name, hasBranches && order?.store && `receiving into ${order.store.name}`].filter(Boolean).join(' · ')"
   >
     <template #actions>
       <UButton
@@ -149,6 +153,11 @@ const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, 
 
     <template v-if="step === 'count'">
       <div class="grid items-end gap-3 rounded-2xl bg-default p-4 ring ring-line sm:grid-cols-2 lg:grid-cols-4">
+        <UiStoreField
+          v-if="isDirect && mustChoose"
+          v-model="storeChosen"
+          label="Received in"
+        />
         <UFormField
           v-if="isDirect"
           label="Supplier"
@@ -301,7 +310,7 @@ const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, 
           label="Review differences"
           color="primary"
           :loading="busy"
-          :disabled="!lines.some(l => l.good || l.damaged) || (isDirect && !supplierId)"
+          :disabled="!lines.some(l => l.good || l.damaged) || (isDirect && (!supplierId || isStoreMissing))"
           @click="toReview"
         />
       </div>

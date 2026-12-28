@@ -6,6 +6,7 @@ definePageMeta({ permission: 'manage-products' })
 
 const api = useApi()
 const { run } = useAction()
+const { storeId, showsSeveral } = useStores()
 const { load: loadCatalog } = useCatalog()
 const { filter, category, brand } = useProductFilters()
 const search = ref('')
@@ -19,7 +20,7 @@ const adjusting = ref<Product | null>(null)
 const adjustOpen = useOpenWhile(adjusting)
 const importOpen = ref(false)
 
-watch([debouncedSearch, filter, category, brand], () => {
+watch([debouncedSearch, filter, category, brand, storeId], () => {
   page.value = 1
 })
 
@@ -161,7 +162,11 @@ function availableClass(product: Product): string {
             <span class="block text-right">{{ row.original.average_cost == null ? 'Not received' : peso(row.original.average_cost) }}</span>
           </template>
           <template #price-cell="{ row }">
-            <span class="block text-right font-semibold">{{ peso(row.original.price) }}</span>
+            <span class="block text-right font-semibold">{{ peso(row.original.selling.price) }}</span>
+            <span
+              v-if="row.original.selling.is_store_price || (showsSeveral && row.original.has_store_prices)"
+              class="block text-right text-sm text-muted"
+            >{{ row.original.selling.is_store_price ? 'Store price' : 'Differs by store' }}</span>
           </template>
           <template #margin_pct-cell="{ row }">
             <span class="block text-right">{{ percent(row.original.margin_pct) }}</span>

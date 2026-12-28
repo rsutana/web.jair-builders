@@ -17,11 +17,12 @@ const emit = defineEmits<{ select: [entry: TimeEntry] }>()
 
 const api = useApi()
 const { periods, period, customRange, query: periodQuery, pick, pickRange } = useTimePeriod()
+const { storeId } = useStores()
 const page = ref(1)
 const perPage = ref(50)
 const perPageOptions = [10, 20, 50, 100]
 
-watch([periodQuery, () => props.query, perPage], () => {
+watch([periodQuery, () => props.query, perPage, storeId], () => {
   page.value = 1
 }, { deep: true })
 

@@ -88,6 +88,7 @@ async function complete() {
   }
   const customerId = pos.customer.id
   const sale = await run(() => api.post<Sale>('/sales', {
+    ...pos.inStore,
     customer_id: customerId,
     lines: pos.payload,
     payment_method: method.value,

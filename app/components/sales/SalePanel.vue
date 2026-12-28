@@ -10,6 +10,7 @@ const returning = defineModel<boolean>('returning', { default: false })
 const toast = useToast()
 const print = usePrintWindow()
 const voidOpen = ref(false)
+const { hasBranches } = useStores()
 const status = computed(() => SALE_STATUS[props.sale.display_status])
 
 function onVoided(sale: Sale, number: string) {
@@ -53,7 +54,7 @@ function returnedText(line: NonNullable<SaleReturn['lines']>[number]): string {
         variant="soft"
         size="lg"
       />
-      <span class="text-sm text-muted">Cashier {{ sale.cashier?.name }} · {{ sale.payment_method_label }}{{ sale.payment_reference ? ` · ref ${sale.payment_reference}` : '' }}</span>
+      <span class="text-sm text-muted"><template v-if="hasBranches">{{ sale.store?.name }} · </template>Cashier {{ sale.cashier?.name }} · {{ sale.payment_method_label }}{{ sale.payment_reference ? ` · ref ${sale.payment_reference}` : '' }}</span>
     </div>
 
     <UAlert

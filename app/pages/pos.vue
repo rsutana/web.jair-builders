@@ -9,6 +9,7 @@ const { run } = useAction()
 const auth = useAuthStore()
 const pos = usePosStore()
 const { load: loadSettings } = useStoreSettings()
+const { counter } = useCounterStore()
 
 const products = ref<Product[]>([])
 const categories = ref<Category[]>([])
@@ -34,13 +35,18 @@ watch(() => pos.isEmpty, (isEmpty) => {
   }
 })
 
+/** Nothing to show before the counter has a store: the layout asks for it. */
 async function loadProducts() {
-  products.value = (await api.get<Paginated<Product>>('/products', { is_active: 1, per_page: 500 })).data
+  products.value = counter.value ? (await api.get<Paginated<Product>>('/products', { ...pos.inStore, is_active: 1, per_page: 500 })).data : []
 }
 
 async function loadHeld() {
-  held.value = await api.get<HeldSale[]>('/held-sales')
+  held.value = counter.value ? await api.get<HeldSale[]>('/held-sales', pos.inStore) : []
 }
+
+watch(() => counter.value?.id, () => {
+  run(() => Promise.all([loadProducts(), loadHeld()]))
+})
 
 onMounted(async () => {
   const [, cats, customers] = await Promise.all([
@@ -86,8 +92,8 @@ function tile(product: Product) {
   const low = !out && product.qty_available < product.reorder_level
 
   return {
-    badge: out ? 'Out of stock' : `${low ? 'Low · ' : ''}${qty(product.qty_available, product.unit)}`,
-    badgeColor: out ? 'error' as const : low ? 'warning' as const : 'success' as const,
+    badge: product.stock_status === 'not_stocked' ? 'Not stocked here' : out ? 'Out of stock' : `${low ? 'Low · ' : ''}${qty(product.qty_available, product.unit)}`,
+    badgeColor: product.stock_status === 'not_stocked' ? 'neutral' as const : out ? 'error' as const : low ? 'warning' as const : 'success' as const,
     out
   }
 }
@@ -123,7 +129,7 @@ async function hold() {
   }
   const customerId = pos.customer.id
   await run(async () => {
-    const result = await api.post<HeldSale>('/held-sales', { customer_id: customerId, lines: pos.payload })
+    const result = await api.post<HeldSale>('/held-sales', { ...pos.inStore, customer_id: customerId, lines: pos.payload })
     toast.add({ title: `Sale held as ${result.number}`, description: 'Its quantities are reserved until end of day.', color: 'neutral', icon: 'i-lucide-pause' })
     pos.clear()
     await Promise.all([loadHeld(), loadProducts()])
@@ -221,7 +227,7 @@ function lineTag(productId: number): { text: string, warn: boolean } | null {
               type="button"
               class="flex min-h-32 flex-col justify-between gap-2 rounded-2xl border border-line p-3 text-left transition-colors hover:border-secondary-500 active:bg-secondary-100"
               :class="tile(product).out ? 'bg-sand' : 'bg-default'"
-              :aria-label="`Add ${product.name}${product.brand ? ` by ${product.brand.name}` : ''}, ${peso(product.price)} per ${product.unit}`"
+              :aria-label="`Add ${product.name}${product.brand ? ` by ${product.brand.name}` : ''}, ${peso(product.selling.price)} per ${product.unit}`"
               @click="tap(product)"
             >
               <span class="flex flex-col gap-0.5">
@@ -244,7 +250,7 @@ function lineTag(productId: number): { text: string, warn: boolean } | null {
                 >{{ product.brand.name }}</span>
               </span>
               <span class="flex flex-col gap-1.5">
-                <span class="font-display text-lg font-bold">{{ peso(product.price) }} <span class="text-sm font-normal text-muted">/ {{ product.unit }}</span></span>
+                <span class="font-display text-lg font-bold">{{ peso(product.selling.price) }} <span class="text-sm font-normal text-muted">/ {{ product.unit }}</span></span>
                 <UBadge
                   :label="tile(product).badge"
                   :color="tile(product).badgeColor"
@@ -356,7 +362,7 @@ function lineTag(productId: number): { text: string, warn: boolean } | null {
                   </span>
                 </span>
                 <span class="flex flex-wrap items-baseline justify-between gap-x-3">
-                  <span class="text-sm text-muted">{{ qty(line.qty, line.product.unit) }} × {{ peso(pos.quoteLine(line.product.id)?.unit_price ?? line.product.price) }}</span>
+                  <span class="text-sm text-muted">{{ qty(line.qty, line.product.unit) }} × {{ peso(pos.quoteLine(line.product.id)?.unit_price ?? line.product.selling.price) }}</span>
                   <span class="ms-auto font-bold">{{ peso(pos.quoteLine(line.product.id)?.line_total) }}</span>
                 </span>
                 <span
@@ -459,6 +465,7 @@ function lineTag(productId: number): { text: string, warn: boolean } | null {
     <AppOwnerPinModal
       v-model:open="pinOpen"
       title="Owner authorization"
+      :store-id="counter?.id"
       :requirements="pos.pending?.requirements ?? []"
       @authorized="pos.approvePending"
       @cancel="pos.cancelPending"
