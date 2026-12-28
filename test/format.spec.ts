@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { peso, percent, qty, qtyNumber, signedQty, when } from '~/utils/format'
+import { dayHeading, peso, percent, qty, qtyNumber, signedQty, when } from '~/utils/format'
 
 describe('peso', () => {
   it('formats pesos with two decimals and thousands separators', () => {
@@ -43,5 +43,15 @@ describe('when', () => {
     expect(when('2026-11-22T09:12:00', now)).toMatch(/^Today 09:12$/)
     expect(when('2026-11-21T17:40:00', now)).toContain('Nov 21')
     expect(when(null, now)).toBe('—')
+  })
+})
+
+describe('dayHeading', () => {
+  it('names the day in the store, not where the browser is', () => {
+    const now = new Date('2026-12-27T17:00:00Z') // Already the 28th in Manila.
+    expect(dayHeading('2026-12-28', now)).toBe('Today')
+    expect(dayHeading('2026-12-27', now)).toBe('Yesterday')
+    expect(dayHeading('2026-12-19', now)).toBe('Sat, Dec 19')
+    expect(dayHeading('2025-12-19', now)).toBe('Fri, Dec 19, 2025')
   })
 })

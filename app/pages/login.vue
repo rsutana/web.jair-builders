@@ -64,11 +64,10 @@ async function submit() {
         size="xl"
         :error="!!error?.field('mobile')"
       >
-        <UInput
+        <UiMobileInput
           v-model="form.mobile"
-          type="tel"
+          icon="i-lucide-smartphone"
           autocomplete="username"
-          placeholder="0917 800 1122"
           autofocus
           size="xl"
           class="w-full"
@@ -101,6 +100,7 @@ async function submit() {
       >
         <UInput
           v-model="form.login"
+          icon="i-lucide-mail"
           autocomplete="username"
           autofocus
           size="xl"
@@ -115,24 +115,29 @@ async function submit() {
         size="xl"
         :error="error?.field('password')"
       >
-        <div class="flex gap-2">
-          <UInput
-            v-model="form.password"
-            :type="showPassword ? 'text' : 'password'"
-            autocomplete="current-password"
-            size="xl"
-            class="flex-1"
-            :ui="{ base: 'h-14 text-lg' }"
-          />
-          <UButton
-            :label="showPassword ? 'Hide' : 'Show'"
-            color="neutral"
-            variant="outline"
-            size="xl"
-            class="h-14 min-w-22"
-            @click="showPassword = !showPassword"
-          />
-        </div>
+        <!-- Edge adds its own eye to password fields: hidden, ours is there. -->
+        <UInput
+          v-model="form.password"
+          icon="i-lucide-lock"
+          :type="showPassword ? 'text' : 'password'"
+          autocomplete="current-password"
+          placeholder="Enter your password"
+          size="xl"
+          class="w-full"
+          :ui="{ base: 'h-14 pe-14 text-lg [&::-ms-reveal]:hidden', trailing: 'pe-1.5' }"
+        >
+          <template #trailing>
+            <UButton
+              :icon="showPassword ? 'i-lucide-eye-off' : 'i-lucide-eye'"
+              :aria-label="showPassword ? 'Hide password' : 'Show password'"
+              color="neutral"
+              variant="link"
+              size="xl"
+              class="size-11"
+              @click="showPassword = !showPassword"
+            />
+          </template>
+        </UInput>
       </UFormField>
     </template>
 

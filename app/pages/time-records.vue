@@ -65,7 +65,7 @@ function onSaved() {
           :color="isMissing ? 'secondary' : 'error'"
           :variant="isMissing ? 'solid' : 'soft'"
           :aria-pressed="isMissing"
-          class="rounded-full sm:ms-auto"
+          class="sm:ms-auto"
           @click="filter({ missing: isMissing ? undefined : '1' })"
         />
       </template>

@@ -83,7 +83,7 @@ const trigger = computed<ButtonProps>(() => ({
   'icon': 'i-lucide-calendar-search',
   'color': model.value ? 'secondary' : 'neutral',
   'variant': model.value ? 'solid' : 'outline',
-  'class': 'shrink-0 rounded-full px-3 text-[15px] sm:px-4.5'
+  'class': 'shrink-0 rounded-md px-3 text-[15px] sm:px-4.5'
 }))
 
 function done() {

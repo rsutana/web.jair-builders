@@ -62,11 +62,17 @@ export function productCount(count: number | undefined): string {
   return `${count ?? 0} ${count === 1 ? 'product' : 'products'}`
 }
 
-// The time clock always shows the store's time, whatever the phone is set to.
+// The time clock and customer activity always show the store's time, whatever the phone is set to.
 const STORE_TIME_ZONE = 'Asia/Manila'
 const clockFormatter = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: STORE_TIME_ZONE })
 const clockDateFormatter = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: STORE_TIME_ZONE })
 const todayFormatter = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: STORE_TIME_ZONE })
+// Swedish writes dates as YYYY-MM-DD.
+const plainDayFormatter = new Intl.DateTimeFormat('sv-SE', { timeZone: STORE_TIME_ZONE })
+const dayHeadingFormatters = {
+  thisYear: new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }),
+  otherYear: new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+}
 const calendarDayFormatters = {
   long: new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }),
   short: new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }),
@@ -88,6 +94,18 @@ export function clockTime(iso: string | null | undefined): string {
 /** "Dec 24, 12:58 AM" */
 export function clockDateTime(iso: string | null | undefined): string {
   return iso ? `${clockDateFormatter.format(new Date(iso))}, ${clockTime(iso)}` : '—'
+}
+
+/** Heading over the entries of one plain day (YYYY-MM-DD): "Today", "Yesterday", "Sat, Dec 19", "Sat, Dec 20, 2025". */
+export function dayHeading(day: string, now: Date = new Date()): string {
+  const today = plainDayFormatter.format(now)
+  const date = new Date(`${day}T00:00:00Z`)
+  const daysAgo = (Date.parse(`${today}T00:00:00Z`) - date.getTime()) / 86_400_000
+
+  if (daysAgo === 0) return 'Today'
+  if (daysAgo === 1) return 'Yesterday'
+
+  return dayHeadingFormatters[day.slice(0, 4) === today.slice(0, 4) ? 'thisYear' : 'otherYear'].format(date)
 }
 
 /** "Sunday, December 27" */

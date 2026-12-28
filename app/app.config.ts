@@ -88,7 +88,13 @@ export default defineAppConfig({
     },
     // The close button is 44px: centred in the title bar, with the text kept clear of it.
     slideover: { slots: { close: 'top-2.5 end-3', wrapper: 'pe-10' } },
-    modal: { slots: { close: 'top-2.5 end-3', wrapper: 'pe-10' } },
+    // Windows, toasts and empty lists have the corners of cards; full-screen windows stay square.
+    modal: {
+      slots: { close: 'top-2.5 end-3', wrapper: 'pe-10' },
+      variants: { fullscreen: { false: { content: 'rounded-xl' } } }
+    },
+    toast: { slots: { root: 'rounded-xl' } },
+    empty: { slots: { root: 'rounded-xl' } },
     // White box, so an unticked one shows on tinted grounds.
     checkbox: {
       slots: {

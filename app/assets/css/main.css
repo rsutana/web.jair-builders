@@ -9,6 +9,16 @@
   --font-sans: 'Inter', system-ui, sans-serif;
   --font-display: 'Archivo', 'Inter', sans-serif;
 
+  /*
+   * Corners: 12px for cards, tiles and tables, 8px for buttons, fields, filter pills and small boxes.
+   * Set here, not with `--ui-radius`, which multiplies every size and made cards 32px.
+   */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 0.75rem;
+
   --color-ink: #1B1D20;
   --color-concrete: #F3F1EC;
   --color-sand: #F7F5F1;
@@ -76,7 +86,6 @@
 }
 
 :root {
-  --ui-radius: 0.5rem;
   --ui-text: var(--color-ink);
   --ui-text-highlighted: var(--color-ink);
   /* Placeholders and field icons: dark enough to read (4.5:1 on white). */

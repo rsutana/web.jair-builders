@@ -23,7 +23,7 @@ const form = reactive({
   pin: '',
   mobile: mobileNumber(props.user?.mobile),
   emergency_contact_name: props.user?.emergency_contact_name ?? '',
-  emergency_contact_mobile: props.user?.emergency_contact_mobile ?? '',
+  emergency_contact_mobile: mobileNumber(props.user?.emergency_contact_mobile),
   notes: props.user?.notes ?? ''
 })
 
@@ -122,11 +122,9 @@ async function save() {
         :required="hasLogin"
         :error="error?.field('mobile')"
       >
-        <UInput
+        <UiMobileInput
           v-model="form.mobile"
-          type="tel"
           autocomplete="off"
-          placeholder="0917 800 1122"
           class="w-full"
         />
       </UFormField>
@@ -241,9 +239,8 @@ async function save() {
           label="Mobile number"
           :error="error?.field('emergency_contact_mobile')"
         >
-          <UInput
+          <UiMobileInput
             v-model="form.emergency_contact_mobile"
-            type="tel"
             autocomplete="off"
             class="w-full"
           />

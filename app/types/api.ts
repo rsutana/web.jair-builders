@@ -453,6 +453,7 @@ export interface ReceiptPreview {
 export interface CustomerInvoice {
   id: number
   number: string
+  at: string | null
   date: string | null
   due_date: string | null
   days_late: number
@@ -460,9 +461,19 @@ export interface CustomerInvoice {
   balance_due: number
 }
 
+/** A sale, or a payment on the account (negative amount). */
+export interface CustomerActivity {
+  at: string | null
+  number: string
+  /** "Cash", "Charged to account", "Payment · Check BDO 0012" */
+  label: string
+  amount: number
+  is_voided: boolean
+}
+
 export interface CustomerDetail extends Customer {
   invoices: CustomerInvoice[]
-  activity: { at: string | null, what: string, amount: number }[]
+  activity: CustomerActivity[]
 }
 
 export interface CustomerListMeta {

@@ -82,7 +82,16 @@ async function saveLimit() {
 
 <template>
   <div class="flex flex-col gap-5">
-    <p class="text-sm text-muted">
+    <p
+      v-if="customer.is_system"
+      class="text-sm text-muted"
+    >
+      Walk-in sales are paid at the counter.
+    </p>
+    <p
+      v-else
+      class="text-sm text-muted"
+    >
       {{ customer.type_label }} · {{ customer.terms_label }}{{ customer.tin ? ` · TIN ${customer.tin}` : '' }}<br>
       {{ [customer.contact_person, customer.phone, customer.address].filter(Boolean).join(' · ') }}
     </p>
@@ -127,53 +136,38 @@ async function saveLimit() {
         />
       </div>
 
-      <section class="flex flex-col gap-2">
+      <section
+        v-if="!customer.is_system"
+        class="flex flex-col gap-2"
+      >
         <h3 class="font-display text-lg font-bold">
           Charge invoices
         </h3>
         <UEmpty
           v-if="!customer.invoices.length"
           icon="i-lucide-receipt"
-          :title="customer.is_system ? 'Walk-in sales are paid at the counter.' : customer.has_credit ? 'Nothing owed. All charge invoices are paid.' : 'This customer pays at the counter.'"
-          :description="!customer.is_system && !customer.has_credit ? 'Set a credit limit to allow charge sales.' : undefined"
+          :title="customer.has_credit ? 'Nothing owed. All charge invoices are paid.' : 'This customer pays at the counter.'"
+          :description="!customer.has_credit ? 'Set a credit limit to allow charge sales.' : undefined"
         />
-        <ul class="flex flex-col gap-2">
-          <li
-            v-for="invoice in customer.invoices"
-            :key="invoice.id"
-            class="flex items-center gap-3 rounded-xl bg-default p-3 ring ring-line max-sm:flex-wrap"
-          >
-            <div class="flex min-w-0 flex-1 flex-col max-sm:basis-full">
-              <span class="font-semibold">{{ invoice.number }}</span>
-              <span class="text-sm text-muted">Charged {{ shortDate(invoice.date) }} · due {{ shortDate(invoice.due_date) }} · {{ peso(invoice.total) }}</span>
-            </div>
-            <span class="font-bold max-sm:flex-1">{{ invoice.balance_due ? peso(invoice.balance_due) : '—' }}</span>
-            <UBadge
-              :label="!invoice.balance_due ? 'Paid' : invoice.days_late ? `${invoice.days_late} days late` : `Due ${shortDate(invoice.due_date)}`"
-              :color="!invoice.balance_due ? 'success' : invoice.days_late ? 'warning' : 'info'"
-              variant="soft"
-            />
-          </li>
-        </ul>
+        <CustomersDayList
+          v-else
+          :rows="invoiceRows(customer.invoices)"
+        />
       </section>
 
       <section class="flex flex-col gap-2">
         <h3 class="font-display text-lg font-bold">
           Recent activity
         </h3>
-        <ul class="flex flex-col gap-1.5 text-sm">
-          <li
-            v-for="(item, index) in customer.activity"
-            :key="index"
-            class="flex justify-between gap-3"
-          >
-            <span><span class="text-muted">{{ when(item.at) }}</span> · {{ item.what }}</span>
-            <span
-              class="font-semibold"
-              :class="item.amount < 0 ? 'text-success' : ''"
-            >{{ peso(item.amount) }}</span>
-          </li>
-        </ul>
+        <UEmpty
+          v-if="!customer.activity.length"
+          icon="i-lucide-history"
+          title="No sales yet"
+        />
+        <CustomersDayList
+          v-else
+          :rows="customer.activity.map(activityRow)"
+        />
       </section>
     </template>
 
