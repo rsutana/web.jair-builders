@@ -1,12 +1,12 @@
 import type { ProductListMeta, Tone } from '~/types/api'
 
-interface StockLevel { value: string, label: string, icon: string, tone: Tone, count?: number }
+interface StockLevel { value: string, label: string, sub: string, icon: string, tone: Tone, count?: number }
 
 const LEVELS: Omit<StockLevel, 'count'>[] = [
-  { value: 'all', label: 'All products', icon: 'i-lucide-package', tone: 'secondary' },
-  { value: 'low', label: 'Low stock', icon: 'i-lucide-triangle-alert', tone: 'warning' },
-  { value: 'out', label: 'Out of stock', icon: 'i-lucide-circle-x', tone: 'error' },
-  { value: 'nocost', label: 'No cost yet', icon: 'i-lucide-circle-dollar-sign', tone: 'neutral' }
+  { value: 'all', label: 'All products', sub: 'At any stock level', icon: 'i-lucide-package', tone: 'secondary' },
+  { value: 'low', label: 'Low stock', sub: 'Below the reorder level', icon: 'i-lucide-triangle-alert', tone: 'warning' },
+  { value: 'out', label: 'Out of stock', sub: 'None left to sell', icon: 'i-lucide-circle-x', tone: 'error' },
+  { value: 'nocost', label: 'No cost yet', sub: 'Nothing received so far', icon: 'i-lucide-circle-dollar-sign', tone: 'neutral' }
 ]
 
 /**

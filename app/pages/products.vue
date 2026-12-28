@@ -114,11 +114,12 @@ function availableClass(product: Product): string {
       />
     </template>
 
+    <ProductsLevelTiles :counts="data?.meta.counts" />
+
     <div class="flex min-w-0 flex-col gap-4">
       <ProductsFilterBar
         v-model:search="search"
         :by="['category', 'brand']"
-        :counts="data?.meta.counts"
         placeholder="Search name, brand, SKU, barcode"
       />
 

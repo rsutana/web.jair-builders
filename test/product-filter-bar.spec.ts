@@ -1,6 +1,6 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { ProductsFilterBar, USelectMenu } from '#components'
+import { ProductsFilterBar, UiChipGroup, USelectMenu } from '#components'
 import type { Brand, Category } from '~/types/api'
 
 describe('ProductsFilterBar', () => {
@@ -23,6 +23,12 @@ describe('ProductsFilterBar', () => {
 
     useCatalog().brands.value = []
     expect(await pickers(['brand'])).toHaveLength(0)
+  })
+
+  it('shows the stock level pills only when asked', async () => {
+    const shown = async (by: ('level' | 'category')[]) => (await mountSuspended(ProductsFilterBar, { props: { by, placeholder: 'Search', search: '' } })).findComponent(UiChipGroup).exists()
+
+    expect([await shown(['level', 'category']), await shown(['category'])]).toEqual([true, false])
   })
 
   it('lists the brands of the chosen category first', async () => {

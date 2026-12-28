@@ -161,7 +161,7 @@ async function confirmDamaged() {
         <ProductsFilterBar
           v-if="tab === 'onhand'"
           v-model:search="search"
-          :by="['category', 'brand', 'supplier']"
+          :by="['level', 'category', 'brand', 'supplier']"
           :counts="stock?.meta.counts"
           placeholder="Search name or SKU"
         />

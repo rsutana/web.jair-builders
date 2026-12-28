@@ -39,12 +39,6 @@ const isSmall = useMediaQuery('(max-width: 767px)')
       >
         <slot name="actions" />
       </div>
-      <UDashboardToolbar
-        v-if="$slots.toolbar"
-        class="bg-concrete"
-      >
-        <slot name="toolbar" />
-      </UDashboardToolbar>
     </template>
 
     <template #body>

@@ -8,11 +8,18 @@ withDefaults(defineProps<{
   tone?: StatTone
   /** Iconify name, shown in a box tinted by `tone`; sits above the label on narrow tiles. */
   icon?: string
-}>(), { tone: 'default' })
+  /** Set (true or false) on a tile that filters the list below it: the whole tile becomes a toggle button. */
+  pressed?: boolean
+}>(), { tone: 'default', pressed: undefined })
+
+defineEmits<{ press: [] }>()
 </script>
 
 <template>
-  <div class="@container flex flex-col gap-1 rounded-2xl bg-default p-4 ring ring-line">
+  <div
+    class="@container relative flex flex-col gap-1 rounded-2xl p-4 transition-colors"
+    :class="pressed ? 'bg-secondary-50 ring-2 ring-secondary-500' : ['bg-default ring ring-line', { 'hover:ring-secondary-500': pressed === false }]"
+  >
     <div
       class="flex flex-col items-start gap-2 @[160px]:flex-row @[160px]:items-center @[160px]:gap-2.5"
       :class="icon ? 'mb-1' : ''"
@@ -22,7 +29,25 @@ withDefaults(defineProps<{
         :name="icon"
         :tone="tone"
       />
-      <span class="text-sm font-semibold text-muted">{{ label }}</span>
+      <!-- The label's button covers the whole tile. -->
+      <button
+        v-if="pressed !== undefined"
+        type="button"
+        :aria-pressed="pressed"
+        class="text-start text-sm font-semibold text-muted outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-secondary-500"
+        @click="$emit('press')"
+      >
+        {{ label }}
+      </button>
+      <span
+        v-else
+        class="text-sm font-semibold text-muted"
+      >{{ label }}</span>
+      <UIcon
+        v-if="pressed"
+        name="i-lucide-circle-check"
+        class="absolute top-4 right-4 size-5 text-secondary-500"
+      />
     </div>
     <span
       class="font-display text-lg font-extrabold @[175px]:text-2xl"

@@ -2,11 +2,11 @@
 import type { ProductListMeta } from '~/types/api'
 
 /**
- * Filters above a product list (Products, Stock on hand): stock level pills, then the search and the
- * pickers named in `by`. All but the search live in the URL, read with `useProductFilters()`.
+ * Filters above a product list (Products, Stock on hand): the search and the pickers named in `by`,
+ * under pills for the stock level when `by` has it (Products shows `ProductsLevelTiles` instead). All but the search live in the URL, read with `useProductFilters()`.
  */
 const props = defineProps<{
-  by: ('category' | 'brand' | 'supplier')[]
+  by: ('level' | 'category' | 'brand' | 'supplier')[]
   /** Products per stock level, from the list's `meta`. */
   counts?: ProductListMeta['counts']
   placeholder: string
@@ -28,6 +28,7 @@ const pickers = computed(() => [
 <template>
   <div class="flex flex-col gap-4">
     <UiChipGroup
+      v-if="by.includes('level')"
       :model-value="filter"
       :options="levels(counts)"
       label="Filter by stock level"

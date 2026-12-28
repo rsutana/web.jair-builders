@@ -93,8 +93,8 @@ function onChanged(sale: Sale) {
     :description="auth.can('view-all-sales') ? undefined : 'Only sales you rang up are shown.'"
     :is-counter="!hasBackOffice"
   >
-    <template #toolbar>
-      <div class="flex w-full flex-wrap items-center gap-3 py-2">
+    <div class="flex min-w-0 flex-col gap-4">
+      <div class="flex flex-wrap items-center gap-3">
         <UInput
           v-model="search"
           icon="i-lucide-search"
@@ -110,77 +110,77 @@ function onChanged(sale: Sale) {
           @update:model-value="pickDay"
         />
       </div>
-    </template>
 
-    <!-- Replaces the table: inside it the box would sit in another box. -->
-    <UEmpty
-      v-if="list && !list.data.length"
-      icon="i-lucide-receipt"
-      :title="searching ? 'No sales match' : day.empty"
-      :description="searching ? 'Check the receipt number. The search covers every day.' : 'Pick another period, or search by receipt number.'"
-    />
-    <div
-      v-else
-      class="overflow-hidden rounded-2xl bg-default ring ring-line"
-    >
-      <UTable
-        :data="list?.data ?? []"
-        :columns="columns"
-        :loading="status === 'pending'"
-        :ui="{ th: 'px-2 first:ps-4', td: 'px-2 first:ps-4 py-3 text-[15px]' }"
-        @select="open"
+      <!-- Replaces the table: inside it the box would sit in another box. -->
+      <UEmpty
+        v-if="list && !list.data.length"
+        icon="i-lucide-receipt"
+        :title="searching ? 'No sales match' : day.empty"
+        :description="searching ? 'Check the receipt number. The search covers every day.' : 'Pick another period, or search by receipt number.'"
+      />
+      <div
+        v-else
+        class="overflow-hidden rounded-2xl bg-default ring ring-line"
       >
-        <template #number-cell="{ row }">
-          <div class="flex flex-col">
-            <span class="font-semibold text-highlighted">{{ row.original.number }}</span>
-            <span class="text-sm whitespace-normal text-muted md:hidden">{{ when(row.original.created_at) }} · {{ row.original.customer?.name }} · {{ row.original.payment_method_label }}</span>
+        <UTable
+          :data="list?.data ?? []"
+          :columns="columns"
+          :loading="status === 'pending'"
+          :ui="{ th: 'px-2 first:ps-4', td: 'px-2 first:ps-4 py-3 text-[15px]' }"
+          @select="open"
+        >
+          <template #number-cell="{ row }">
+            <div class="flex flex-col">
+              <span class="font-semibold text-highlighted">{{ row.original.number }}</span>
+              <span class="text-sm whitespace-normal text-muted md:hidden">{{ when(row.original.created_at) }} · {{ row.original.customer?.name }} · {{ row.original.payment_method_label }}</span>
+              <UBadge
+                :label="SALE_STATUS[row.original.display_status].label"
+                :color="SALE_STATUS[row.original.display_status].color"
+                :icon="SALE_STATUS[row.original.display_status].icon"
+                variant="soft"
+                class="mt-1.5 self-start md:hidden"
+              />
+            </div>
+          </template>
+          <template #created_at-cell="{ row }">
+            {{ when(row.original.created_at) }}
+          </template>
+          <template #customer-cell="{ row }">
+            <div class="flex flex-col">
+              <span class="whitespace-normal">{{ row.original.customer?.name }}</span>
+              <span class="text-sm whitespace-normal xl:hidden">{{ row.original.payment_method_label }}</span>
+            </div>
+          </template>
+          <template #cashier-cell="{ row }">
+            {{ row.original.cashier?.name }}
+          </template>
+          <template #total-cell="{ row }">
+            <span
+              class="block text-right font-semibold"
+              :class="row.original.display_status === 'voided' ? 'text-muted line-through' : 'text-highlighted'"
+            >{{ peso(row.original.total) }}</span>
+          </template>
+          <template #display_status-cell="{ row }">
             <UBadge
               :label="SALE_STATUS[row.original.display_status].label"
               :color="SALE_STATUS[row.original.display_status].color"
               :icon="SALE_STATUS[row.original.display_status].icon"
               variant="soft"
-              class="mt-1.5 self-start md:hidden"
             />
-          </div>
-        </template>
-        <template #created_at-cell="{ row }">
-          {{ when(row.original.created_at) }}
-        </template>
-        <template #customer-cell="{ row }">
-          <div class="flex flex-col">
-            <span class="whitespace-normal">{{ row.original.customer?.name }}</span>
-            <span class="text-sm whitespace-normal xl:hidden">{{ row.original.payment_method_label }}</span>
-          </div>
-        </template>
-        <template #cashier-cell="{ row }">
-          {{ row.original.cashier?.name }}
-        </template>
-        <template #total-cell="{ row }">
-          <span
-            class="block text-right font-semibold"
-            :class="row.original.display_status === 'voided' ? 'text-muted line-through' : 'text-highlighted'"
-          >{{ peso(row.original.total) }}</span>
-        </template>
-        <template #display_status-cell="{ row }">
-          <UBadge
-            :label="SALE_STATUS[row.original.display_status].label"
-            :color="SALE_STATUS[row.original.display_status].color"
-            :icon="SALE_STATUS[row.original.display_status].icon"
-            variant="soft"
-          />
-        </template>
-      </UTable>
-    </div>
+          </template>
+        </UTable>
+      </div>
 
-    <div
-      v-if="(list?.meta.last_page ?? 1) > 1"
-      class="flex justify-end"
-    >
-      <UPagination
-        v-model:page="page"
-        :total="list?.meta.total ?? 0"
-        :items-per-page="list?.meta.per_page ?? 50"
-      />
+      <div
+        v-if="(list?.meta.last_page ?? 1) > 1"
+        class="flex justify-end"
+      >
+        <UPagination
+          v-model:page="page"
+          :total="list?.meta.total ?? 0"
+          :items-per-page="list?.meta.per_page ?? 50"
+        />
+      </div>
     </div>
 
     <!-- Not dismissible during a return: a stray tap outside would throw away the quantities. -->
