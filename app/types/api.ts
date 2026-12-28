@@ -1,5 +1,6 @@
 /**
  * Mirrors the Laravel API resources (api.jair-builders/app/Http/Resources) one for one.
+ * Lists send only what their table shows (`…Row` and the product types after `Product`); the whole record comes from its own path.
  * Money arrives as numbers in pesos; quantities as numbers with a `unit`.
  */
 
@@ -66,6 +67,9 @@ export interface User {
   has_several_stores?: boolean
   permissions?: Permission[]
 }
+
+/** GET /users: notes and emergency contacts only come with the user that is opened. */
+export type UserRow = Pick<User, 'id' | 'name' | 'initials' | 'username' | 'email' | 'mobile' | 'role' | 'role_label' | 'is_active' | 'signs_in_with_pin' | 'has_app_login' | 'last_login_at' | 'store_ids'>
 
 /** Code from `authorization_actions`. */
 export type AuthorizationAction = string
@@ -138,11 +142,6 @@ export interface Brand {
 export interface Supplier {
   id: number
   name: string
-  contact_person: string | null
-  phone: string | null
-  email: string | null
-  address: string | null
-  is_active: boolean
 }
 
 export interface PriceChange {
@@ -183,7 +182,7 @@ export interface ProductStoreRow {
   prices?: PriceSet | null
 }
 
-/** Quantities and levels are those of the picked store, or of all the user's stores together. */
+/** One product (GET /products/:id). Quantities and levels are those of the picked store, or of all the user's stores together. */
 export interface Product {
   id: number
   sku: string
@@ -224,11 +223,49 @@ export interface Product {
   price_history?: PriceChange[]
 }
 
-export interface ProductListMeta {
-  counts: { all: number, low: number, out: number, nocost: number, damaged: number }
+/** Enough to name a product, for the title of a panel. */
+export interface ProductRef {
+  id: number
+  sku: string
+  name: string
+  category?: { name: string }
+  brand?: { name: string } | null
+}
+
+/** GET /products: a row of the Products table. */
+export interface ProductRow extends ProductRef, Pick<Product, 'unit' | 'qty_available' | 'has_store_prices' | 'stock_status' | 'average_cost' | 'margin_pct'> {
+  selling: Pick<Product['selling'], 'price' | 'is_store_price'>
+}
+
+/** GET /products?view=stock: a row of Stock on hand and Damaged, with the user's own stores one by one. */
+export interface ProductOnHand extends Pick<Product, 'id' | 'sku' | 'name' | 'unit' | 'qty_on_hand' | 'qty_reserved' | 'qty_available' | 'qty_damaged' | 'reorder_level' | 'stock_status' | 'average_cost' | 'stock_value'> {
+  stores: { store_id: number, name: string, is_stocked: boolean, is_low: boolean, is_out: boolean, qty_on_hand: number, qty_damaged: number }[]
+}
+
+/** GET /products?view=option: search previews, lookalikes and the reorder list. */
+export interface ProductOption extends ProductRef, Pick<Product, 'barcode' | 'unit' | 'is_decimal_qty' | 'is_active' | 'qty_available' | 'reorder_level' | 'stock_status' | 'average_cost'> {
+  category?: Pick<Category, 'name' | 'icon'>
+  selling: Pick<PriceSet, 'price'>
+}
+
+/** GET /products?view=pos: a tile of the counter and the product of a cart line. */
+export interface CounterProduct extends ProductRef, Pick<Product, 'barcode' | 'category_id' | 'unit' | 'is_decimal_qty' | 'qty_available' | 'reorder_level' | 'stock_status'> {
+  category?: Pick<Category, 'name' | 'icon'>
+  selling: Pick<PriceSet, 'price' | 'wholesale_price' | 'wholesale_min_qty'>
+  stores?: Pick<ProductStoreRow, 'store_id' | 'name' | 'qty_available'>[]
+}
+
+/** Every list of products. */
+export interface ProductSearchMeta {
   /** Nothing matches the search as typed: these are only spelled like it. */
   is_close_match: boolean
-  stock_value: number | null
+}
+
+/** The Products table and `view=stock`. */
+export interface ProductListMeta extends ProductSearchMeta {
+  counts: { all: number, low: number, out: number, nocost: number, damaged: number }
+  /** Only with `view=stock`; `null` without the permission to see costs. */
+  stock_value?: number | null
 }
 
 export type AdjustmentMode = string
@@ -251,16 +288,15 @@ export interface StockAdjustment {
 
 export interface StockMovement {
   id: number
-  type: string
   type_label: string
   bucket: string
   qty_change: number
   balance_after: number
   reference_number: string | null
   note: string | null
-  store?: StoreRef
-  product?: { id: number, sku: string, name: string, unit: Unit }
-  user?: { id: number, name: string } | null
+  store?: { name: string }
+  product?: { name: string, unit: Unit }
+  user?: { name: string } | null
   created_at: string | null
 }
 
@@ -293,6 +329,9 @@ export interface Customer {
   overdue?: number
   is_active?: boolean
 }
+
+/** GET /customers, also for the customer picker of the counter. */
+export type CustomerRow = Pick<Customer, 'id' | 'name' | 'type_label' | 'phone' | 'terms_label' | 'is_system' | 'has_credit' | 'available_credit' | 'status' | 'balance'>
 
 export interface CartLineInput {
   product_id: number
@@ -398,10 +437,28 @@ export interface Sale {
   void_reason: string | null
   voided_at: string | null
   voided_by?: string | null
-  lines?: SaleLine[]
+  lines: SaleLine[]
   returns?: SaleReturn[]
   can_void: boolean
   can_return: boolean
+  created_at: string | null
+}
+
+/** GET /sales */
+export interface SaleRow extends Pick<Sale, 'id' | 'number' | 'display_status' | 'payment_method_label' | 'total' | 'created_at'> {
+  store?: { name: string }
+  customer?: { name: string }
+  cashier?: { name: string }
+}
+
+/** GET /held-sales. Resuming one answers with its cart. */
+export interface HeldSaleRow {
+  id: number
+  number: string
+  customer: { name: string }
+  user: { name: string }
+  line_count: number
+  estimated_total: number
   created_at: string | null
 }
 
@@ -410,7 +467,7 @@ export interface HeldSale {
   number: string
   customer?: Customer
   user?: { id: number, name: string }
-  lines?: { product_id: number, qty: number, discount_pct: number, product: Product }[]
+  lines?: { product_id: number, qty: number, discount_pct: number, product: CounterProduct }[]
   estimated_total?: number
   released_at: string | null
   created_at: string | null
@@ -491,9 +548,16 @@ export interface PurchaseOrder {
   created_at: string | null
 }
 
+/** GET /purchase-orders */
+export interface PurchaseOrderRow extends Pick<PurchaseOrder, 'id' | 'number' | 'status' | 'status_label' | 'ordered_at' | 'due_date' | 'total' | 'received_pct'> {
+  store: { name: string }
+  supplier: { name: string }
+  line_count: number
+}
+
 export interface ReorderSuggestion {
   store_id: number
-  product: Product
+  product: ProductOption
   available: number
   on_order: number
   suggested: number
@@ -795,8 +859,9 @@ export interface TimeEntry {
   state: TimeEntryState
   updated_at: string
   correction: { at: string, by: string | null, reason: string } | null
-  /** Back office only (GET /time-records). No punch: the Owner entered the time. */
+  /** Back office only. */
   employee?: TimeEmployee
+  /** Only in GET /time-records/:id. No punch: the Owner entered the time. */
   start_punch?: TimePunch | null
   end_punch?: TimePunch | null
 }
@@ -845,4 +910,10 @@ export interface StockTransfer {
   can_cancel: boolean
   created_at: string | null
   closed_at: string | null
+}
+
+/** GET /transfers */
+export interface StockTransferRow extends Pick<StockTransfer, 'id' | 'number' | 'status' | 'status_label' | 'sent_by' | 'line_count' | 'has_missing' | 'created_at'> {
+  from_store: { name: string }
+  to_store: { name: string }
 }

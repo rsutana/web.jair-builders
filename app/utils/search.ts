@@ -1,4 +1,4 @@
-import type { Product } from '~/types/api'
+import type { CounterProduct, ProductOption } from '~/types/api'
 
 /**
  * Search for lists the browser already has (POS tiles, pickers). `ProductSearch` of the API follows the same
@@ -147,12 +147,12 @@ export function searchList<T>(items: T[], term: string, textOf: (item: T) => Sea
   return { items: close, isClose: close.length > 0 }
 }
 
-export function productText(product: Product): SearchText {
+export function productText(product: Pick<CounterProduct, 'name' | 'brand' | 'sku' | 'barcode'>): SearchText {
   return { name: product.name, brand: product.brand?.name, sku: product.sku, barcode: product.barcode }
 }
 
 /** Typed or scanned exactly: safe to add without asking. */
-export function isProductCode(product: Product, term: string): boolean {
+export function isProductCode(product: Pick<ProductOption, 'sku' | 'barcode'>, term: string): boolean {
   const code = clean(term)
 
   return !!code && (clean(product.sku) === code || clean(product.barcode ?? '') === code)

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Product, PurchaseOrder, ReorderSuggestion } from '~/types/api'
+import type { ProductOption, PurchaseOrder, ReorderSuggestion } from '~/types/api'
 
 const emit = defineEmits<{ saved: [order: PurchaseOrder], cancel: [] }>()
 
@@ -9,7 +9,7 @@ const { suppliers, load } = useCatalog()
 const supplierId = ref<number | undefined>()
 const dueDate = ref('')
 const notes = ref('')
-const lines = ref<{ product: Product, qty: string, cost: string }[]>([])
+const lines = ref<{ product: ProductOption, qty: string, cost: string }[]>([])
 const suggestions = ref<ReorderSuggestion[]>([])
 const { chosen: storeChosen, mustChoose, target: storeTarget, isMissing: isStoreMissing, payload: inStore } = useStoreChoice()
 const { busy, error, run } = useAction()
@@ -25,7 +25,7 @@ watch([supplierId, storeTarget], async ([id, store_id]) => {
 const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, value: s.id })))
 const total = computed(() => lines.value.reduce((sum, line) => sum + (Number.parseFloat(line.qty) || 0) * (Number.parseFloat(line.cost) || 0), 0))
 
-function add(product: Product, suggested?: number) {
+function add(product: ProductOption, suggested?: number) {
   if (lines.value.some(line => line.product.id === product.id)) {
     return
   }

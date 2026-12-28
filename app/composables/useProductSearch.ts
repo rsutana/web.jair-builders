@@ -1,15 +1,15 @@
-import type { Paginated, Product, ProductListMeta } from '~/types/api'
+import type { Paginated, ProductOption, ProductSearchMeta } from '~/types/api'
 
 export interface FoundProducts {
   /** What was searched, to mark it in the results. */
   term: string
-  products: Product[]
+  products: ProductOption[]
   total: number
   isClose: boolean
 }
 
 /**
- * Products matching `term` while it is typed, best first (`GET /products?sort=relevance`). `storeId`: quantities
+ * Products matching `term` while it is typed, best first (`GET /products?view=option&sort=relevance`). `storeId`: quantities
  * and prices of that store; `query`: filters to stay within. The last results stay until the next ones arrive.
  * `settle()` answers for what is typed right now, for Enter and scanners that don't wait.
  */
@@ -29,6 +29,7 @@ export function useProductSearch(options: {
   const query = computed(() => ({
     ...toValue(options.query),
     ...(toValue(options.storeId) ? { store_id: toValue(options.storeId) } : {}),
+    view: 'option',
     search: term.value.trim(),
     sort: 'relevance',
     per_page: options.perPage ?? 8
@@ -58,7 +59,7 @@ export function useProductSearch(options: {
   async function ask(question: string): Promise<FoundProducts | null> {
     const { search } = query.value
     isLoading.value = true
-    const page = await run(() => api.get<Paginated<Product> & { meta: ProductListMeta }>('/products', query.value))
+    const page = await run(() => api.get<Paginated<ProductOption> & { meta: ProductSearchMeta }>('/products', query.value))
 
     // Something else was typed meanwhile: that answer counts.
     if (asked?.key !== question) return null

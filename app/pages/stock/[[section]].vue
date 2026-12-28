@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn } from '@nuxt/ui'
-import type { ActionResult, Paginated, Product, ProductListMeta, StockMovement } from '~/types/api'
+import type { ActionResult, Paginated, Product, ProductListMeta, ProductOnHand, ProductOption, ProductRef, StockMovement } from '~/types/api'
 
 // One page for all sections: the search survives going from one to another.
 definePageMeta({ key: 'stock', permission: 'manage-stock' })
@@ -13,19 +13,19 @@ const { load: loadCatalog } = useCatalog()
 const { filter, category, brand, supplier, urlKey, link } = useProductFilters()
 const search = ref('')
 /** Movements of only this product, picked in the search, until something else is typed. */
-const ledgerProduct = ref<Product | null>(null)
+const ledgerProduct = ref<ProductOption | null>(null)
 const page = ref(1)
 const ledgerPage = ref(1)
-const adjusting = ref<Product | null>(null)
+/** Loaded when it opens: the count starts from what is in stock now. */
+const { row: adjusting, record: adjustable, isOpen: adjustOpen, open: adjust, close: closeAdjust } = useRecordPanel<ProductRef, Product>(id => `/products/${id}`)
 /** Damaged units of one product in one store. */
-interface DamagedRow { product: Product, store_id: number, store: string, qty: number, value: number }
+interface DamagedRow { product: ProductOnHand, store_id: number, store: string, qty: number, value: number }
 const pendingDamaged = ref<{ row: DamagedRow, action: 'restore' | 'write-off' } | null>(null)
 const { busy, run } = useAction()
 const { storeId, showsSeveral } = useStores()
-const adjustOpen = useOpenWhile(adjusting)
 const confirmOpen = useOpenWhile(pendingDamaged)
 
-const onHandColumns: TableColumn<Product>[] = [
+const onHandColumns: TableColumn<ProductOnHand>[] = [
   { accessorKey: 'name', header: sortHeader('Product'), enableSorting: true, sortDescFirst: false, meta: mainColumn },
   // The first press shows the lowest stock: that is what needs attention.
   { accessorKey: 'qty_on_hand', header: sortHeader('On hand', 'right'), enableSorting: true, sortDescFirst: false },
@@ -51,6 +51,7 @@ const sorting = computed<{ id: string, desc: boolean }[]>({
 })
 
 const onHandQuery = computed(() => ({
+  view: 'stock',
   search: search.value || undefined,
   filter: filter.value,
   category_id: category.value,
@@ -76,7 +77,7 @@ const { data: stock, status: stockStatus, refresh: refreshStock } = useAsyncData
   // First: ids in the URL are checked against the catalog.
   await loadCatalog()
 
-  return api.get<Paginated<Product> & { meta: ProductListMeta }>('/products', { ...onHandQuery.value, page: page.value })
+  return api.get<Paginated<ProductOnHand> & { meta: ProductListMeta }>('/products', { ...onHandQuery.value, page: page.value })
 }, { watch: [onHandKey, page] })
 
 // An adjustment can take the last product off the last page of a filtered list.
@@ -86,16 +87,16 @@ watch(stock, (list) => {
   }
 })
 
-const { data: damaged, status: damagedStatus, refresh: refreshDamaged } = useAsyncData('stock-damaged', () => api.get<Paginated<Product>>('/products', { filter: 'damaged', per_page: 200 }))
+const { data: damaged, status: damagedStatus, refresh: refreshDamaged } = useAsyncData('stock-damaged', () => api.get<Paginated<ProductOnHand>>('/products', { view: 'stock', filter: 'damaged', per_page: 200 }))
 
 /** Under All stores a product can have damaged units in more than one: each is settled in its own store. */
-const damagedRows = computed<DamagedRow[]>(() => (damaged.value?.data ?? []).flatMap(product => (product.stores ?? [])
+const damagedRows = computed<DamagedRow[]>(() => (damaged.value?.data ?? []).flatMap(product => product.stores
   .filter(row => row.qty_damaged && (storeId.value === null || row.store_id === storeId.value))
-  .map(row => ({ product, store_id: row.store_id, store: row.name, qty: row.qty_damaged ?? 0, value: (row.qty_damaged ?? 0) * (product.average_cost ?? 0) }))))
+  .map(row => ({ product, store_id: row.store_id, store: row.name, qty: row.qty_damaged, value: row.qty_damaged * (product.average_cost ?? 0) }))))
 
 /** The product in each store that has it. */
-function perStore(product: Product) {
-  return (product.stores ?? []).filter(row => row.is_own && (row.is_stocked || row.is_low))
+function perStore(product: ProductOnHand) {
+  return product.stores.filter(row => row.is_stocked || row.is_low)
 }
 
 const { sections, tab } = useTabSections('/stock', () => [
@@ -131,7 +132,7 @@ const ledgerColumns = computed<TableColumn<StockMovement>[]>(() => [
   { accessorKey: 'user', header: 'By', meta: hideBelow.xl }
 ])
 
-function showMovements(product: Product) {
+function showMovements(product: ProductOption) {
   ledgerPage.value = 1
   search.value = product.name
   ledgerProduct.value = product
@@ -144,12 +145,12 @@ watch(search, (value) => {
   }
 })
 
-function onHandClass(product: Product): string {
+function onHandClass(product: ProductOnHand): string {
   return product.stock_status === 'out' ? 'text-error' : product.stock_status === 'low' ? 'text-warning' : ''
 }
 
 function onPosted() {
-  adjusting.value = null
+  closeAdjust()
   refreshStock()
   refreshDamaged()
   if (tab.value === 'ledger') {
@@ -212,7 +213,7 @@ async function confirmDamaged() {
           :within="{ is_active: 1 }"
           :loading="stockStatus === 'pending'"
           placeholder="Search name, brand, SKU, barcode"
-          @pick="product => adjusting = product"
+          @pick="adjust"
         />
         <ProductsSearchField
           v-else-if="tab === 'ledger'"
@@ -309,7 +310,7 @@ async function confirmDamaged() {
                   class="min-h-11"
                   :ui="{ label: 'max-md:sr-only' }"
                   :aria-label="`Adjust ${row.original.name}`"
-                  @click="adjusting = row.original"
+                  @click="adjust(row.original)"
                 />
               </div>
             </template>
@@ -472,10 +473,15 @@ async function confirmDamaged() {
     >
       <template #body>
         <StockAdjustPanel
-          v-if="adjusting"
-          :product="adjusting"
+          v-if="adjustable"
+          :key="adjustable.id"
+          :product="adjustable"
           @posted="onPosted"
-          @cancel="adjusting = null"
+          @cancel="closeAdjust"
+        />
+        <UiPanelSkeleton
+          v-else
+          :sections="1"
         />
       </template>
     </USlideover>

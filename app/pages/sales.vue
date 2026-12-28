@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn, TableRow } from '@nuxt/ui'
-import type { Paginated, Sale } from '~/types/api'
+import type { Paginated, Sale, SaleRow } from '~/types/api'
 import type { DayRange } from '~/utils/format'
 
 definePageMeta({
@@ -15,14 +15,12 @@ definePageMeta({
 
 const api = useApi()
 const auth = useAuthStore()
-const { run } = useAction()
 const { storeId, showsSeveral } = useStores()
 const hasBackOffice = useHasBackOffice()
 const search = ref('')
 const debounced = refDebounced(search, 250)
 const page = ref(1)
-const selected = ref<Sale | null>(null)
-const panelOpen = ref(false)
+const { row: opened, record: selected, isOpen: panelOpen, open: openRecord, set: show } = useRecordPanel<SaleRow, Sale>(id => `/sales/${id}`)
 const returning = ref(false)
 
 const PERIODS = [
@@ -51,45 +49,32 @@ watch([periodQuery, debounced, storeId], () => {
   page.value = 1
 })
 
-const { data: list, status, refresh } = useAsyncData('sales-list', () => api.get<Paginated<Sale>>('/sales', {
+const { data: list, status, refresh } = useAsyncData('sales-list', () => api.get<Paginated<SaleRow>>('/sales', {
   ...periodQuery.value,
   search: debounced.value.trim() || undefined,
   page: page.value,
   per_page: 50
 }), { watch: [periodQuery, debounced, page] })
 
-const columns = computed<TableColumn<Sale>[]>(() => [
+const columns = computed<TableColumn<SaleRow>[]>(() => [
   { accessorKey: 'number', header: 'Receipt', meta: mainColumn },
   { accessorKey: 'created_at', header: 'When', meta: hideBelow.md },
   { accessorKey: 'customer', header: 'Customer', meta: hideBelow.md },
-  ...(auth.can('view-all-sales') ? [{ accessorKey: 'cashier', header: 'Cashier', meta: hideBelow.xl } satisfies TableColumn<Sale>] : []),
-  ...(showsSeveral.value ? [{ accessorKey: 'store', header: 'Store', meta: hideBelow.md } satisfies TableColumn<Sale>] : []),
+  ...(auth.can('view-all-sales') ? [{ accessorKey: 'cashier', header: 'Cashier', meta: hideBelow.xl } satisfies TableColumn<SaleRow>] : []),
+  ...(showsSeveral.value ? [{ accessorKey: 'store', header: 'Store', meta: hideBelow.md } satisfies TableColumn<SaleRow>] : []),
   { accessorKey: 'payment_method_label', header: 'Payment', meta: hideBelow.xl },
   { accessorKey: 'total', header: () => h('span', { class: 'block text-right' }, 'Total') },
   { accessorKey: 'display_status', header: 'Status', meta: hideBelow.md },
   openColumn()
 ])
 
-/** Shows what the row knows at once; items and returns follow. */
-async function open(_event: Event, row: TableRow<Sale>) {
-  const { id } = row.original
-  selected.value = row.original
+function open(_event: Event, row: TableRow<SaleRow>) {
   returning.value = false
-  panelOpen.value = true
-
-  const sale = await run(() => api.get<Sale>(`/sales/${id}`))
-  if (selected.value?.id !== id) {
-    return
-  }
-  if (sale) {
-    selected.value = sale
-  } else {
-    panelOpen.value = false
-  }
+  openRecord(row.original)
 }
 
 function onChanged(sale: Sale) {
-  selected.value = sale
+  show(sale)
   refresh()
 }
 </script>
@@ -212,8 +197,8 @@ function onChanged(sale: Sale) {
     <!-- Not dismissible during a return: a stray tap outside would throw away the quantities. -->
     <USlideover
       v-model:open="panelOpen"
-      :title="returning ? `Return from ${selected?.number}` : selected?.number"
-      :description="`${when(selected?.created_at)} · ${selected?.customer?.name ?? ''}`"
+      :title="returning ? `Return from ${opened?.number}` : opened?.number"
+      :description="`${when(opened?.created_at)} · ${opened?.customer?.name ?? ''}`"
       :dismissible="!returning"
       :ui="{ content: 'sm:max-w-2xl', body: 'bg-default' }"
     >
@@ -224,6 +209,10 @@ function onChanged(sale: Sale) {
           v-model:returning="returning"
           :sale="selected"
           @changed="onChanged"
+        />
+        <UiPanelSkeleton
+          v-else
+          look="detail"
         />
       </template>
     </USlideover>

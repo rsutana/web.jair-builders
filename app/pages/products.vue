@@ -1,19 +1,17 @@
 <script setup lang="ts">
 import type { TableColumn, TableRow } from '@nuxt/ui'
-import type { Paginated, Product, ProductListMeta } from '~/types/api'
+import type { Paginated, Product, ProductListMeta, ProductRef, ProductRow } from '~/types/api'
 
 definePageMeta({ permission: 'manage-products' })
 
 const api = useApi()
-const { run } = useAction()
 const { storeId, showsSeveral } = useStores()
 const { load: loadCatalog } = useCatalog()
 const { filter, category, brand, urlKey } = useProductFilters()
 const search = ref('')
 const page = ref(1)
-const selected = ref<Product | null>(null)
-/** The panel adds a product, or shows and edits the `selected` one. */
-const panelOpen = ref(false)
+/** The panel adds a product, or shows and edits the one that was opened. */
+const { row: opened, record: selected, isOpen: panelOpen, open: openRecord, openNew, reload: reloadSelected, set: showRecord, close } = useRecordPanel<ProductRef, Product>(id => `/products/${id}`)
 const dirty = ref(false)
 const adjusting = ref<Product | null>(null)
 const adjustOpen = useOpenWhile(adjusting)
@@ -27,7 +25,7 @@ const { data, status, refresh } = useAsyncData('products', async () => {
   // First: a category or brand in the URL is checked against the catalog.
   await loadCatalog()
 
-  return api.get<Paginated<Product> & { meta: ProductListMeta }>('/products', {
+  return api.get<Paginated<ProductRow> & { meta: ProductListMeta }>('/products', {
     search: search.value || undefined,
     filter: filter.value,
     category_id: category.value,
@@ -37,7 +35,7 @@ const { data, status, refresh } = useAsyncData('products', async () => {
   })
 }, { watch: [search, urlKey, page] })
 
-const columns: TableColumn<Product>[] = [
+const columns: TableColumn<ProductRow>[] = [
   { accessorKey: 'name', header: 'Product', meta: mainColumn },
   { accessorKey: 'category', header: 'Category', meta: hideBelow['2xl'] },
   { accessorKey: 'qty_available', header: () => h('span', { class: 'block text-right' }, 'Available') },
@@ -48,36 +46,23 @@ const columns: TableColumn<Product>[] = [
   openColumn()
 ]
 
-function openPanel(product: Product | null) {
-  selected.value = product
-  panelOpen.value = true
+function show(product: ProductRef) {
+  // Until its form is there nothing can be unsaved.
+  dirty.value = false
+  openRecord(product)
 }
 
-function show(product: Product) {
-  openPanel(product)
-  reloadSelected()
-}
-
-function open(_event: Event, row: TableRow<Product>) {
+function open(_event: Event, row: TableRow<ProductRow>) {
   show(row.original)
 }
 
-/** The full record: price history and current stock. What is typed in the form stays. */
-async function reloadSelected() {
-  const id = selected.value?.id
-  const product = await run(() => api.get<Product>(`/products/${id}`))
-  if (product && selected.value?.id === product.id) {
-    selected.value = product
-  }
-}
-
 async function onSaved(product: Product) {
-  if (selected.value) {
-    panelOpen.value = false
+  if (opened.value) {
+    close()
   } else {
     // Stay on the new product, so its barcode label can be printed.
     search.value = ''
-    openPanel(product)
+    showRecord(product)
     await navigateTo('/products')
   }
   refresh()
@@ -85,19 +70,20 @@ async function onSaved(product: Product) {
 
 function onAdjusted() {
   adjusting.value = null
+  // Current stock; what is typed in the form stays.
   reloadSelected()
   refresh()
 }
 
 const panelText = computed(() => {
-  const product = selected.value
+  const product = opened.value
 
   return product
     ? { title: product.name, description: [product.sku, product.brand?.name, product.category?.name].filter(Boolean).join(' · ') }
     : { title: 'Add product', description: 'SKU, name and a selling price are required.' }
 })
 
-function availableClass(product: Product): string {
+function availableClass(product: ProductRow): string {
   return product.stock_status === 'out' ? 'text-error' : product.stock_status === 'low' ? 'text-warning' : ''
 }
 </script>
@@ -116,7 +102,7 @@ function availableClass(product: Product): string {
         label="Add product"
         icon="i-lucide-plus"
         color="primary"
-        @click="openPanel(null)"
+        @click="openNew"
       />
     </template>
 
@@ -226,12 +212,17 @@ function availableClass(product: Product): string {
       :ui="{ content: 'sm:max-w-xl', body: 'bg-default' }"
     >
       <template #body>
+        <UiPanelSkeleton
+          v-if="opened && !selected"
+          :sections="3"
+        />
         <ProductsProductForm
+          v-else
           :key="selected?.id ?? 'new'"
           v-model:dirty="dirty"
           :product="selected ?? undefined"
           @saved="onSaved"
-          @cancel="panelOpen = false"
+          @cancel="close"
           @adjust="adjusting = selected"
           @open="show"
         />

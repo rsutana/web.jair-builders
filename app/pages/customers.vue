@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn, TableRow } from '@nuxt/ui'
-import type { Customer, CustomerDetail, CustomerListMeta, CustomerStatus } from '~/types/api'
+import type { Customer, CustomerDetail, CustomerListMeta, CustomerRow, CustomerStatus } from '~/types/api'
 
 definePageMeta({ permission: 'manage-customers' })
 
@@ -11,17 +11,14 @@ const toast = useToast()
 const search = ref('')
 const debounced = refDebounced(search, 250)
 const filter = ref<Filter>('all')
-const selected = ref<CustomerDetail | null>(null)
-/** The customer whose panel is open; `selected` follows with invoices and activity. */
-const opened = ref<Customer | null>(null)
-const panel = ref<'detail' | 'add' | null>(null)
+/** The panel adds a customer, or shows the one that was opened, with invoices and activity. */
+const { row: opened, record: selected, isOpen: panelOpen, open: openRecord, openNew, set: show, close } = useRecordPanel<CustomerRow, CustomerDetail>(id => `/customers/${id}`)
 const { tiles: lookupTiles } = useLookups()
 const customerTypes = computed(() => lookupTiles('customer-types', row => row.code !== 'system'))
 const form = reactive({ type: 'business', name: '', phone: '', tin: '', contact_person: '', address: '' })
 const { error: formError, run } = useAction()
-const panelOpen = useOpenWhile(panel)
 
-const { data, status, refresh } = useAsyncData('customers', () => api.get<{ data: Customer[], meta: CustomerListMeta }>('/customers', {
+const { data, status, refresh } = useAsyncData('customers', () => api.get<{ data: CustomerRow[], meta: CustomerListMeta }>('/customers', {
   search: debounced.value || undefined,
   filter: filter.value
 }), { watch: [debounced, filter] })
@@ -42,7 +39,7 @@ const filters = computed(() => [
   { value: 'nocredit' as const, label: 'No credit', icon: STATUS.no_credit.icon, tone: STATUS.no_credit.color, count: data.value?.meta.counts.nocredit }
 ])
 
-const columns: TableColumn<Customer>[] = [
+const columns: TableColumn<CustomerRow>[] = [
   { accessorKey: 'name', header: 'Customer', meta: mainColumn },
   { accessorKey: 'phone', header: 'Phone', meta: hideBelow.xl },
   { accessorKey: 'terms_label', header: 'Terms', meta: hideBelow.md },
@@ -52,43 +49,27 @@ const columns: TableColumn<Customer>[] = [
   openColumn()
 ]
 
-/** Opens at once with the name; the rest follows. */
-async function open(_event: Event, row: TableRow<Customer>) {
-  const { id } = row.original
-  opened.value = row.original
-  selected.value = null
-  panel.value = 'detail'
-
-  const customer = await run(() => api.get<CustomerDetail>(`/customers/${id}`))
-  if (opened.value?.id !== id) {
-    return
-  }
-  if (customer) {
-    selected.value = customer
-  } else if (panel.value === 'detail') {
-    panel.value = null
-  }
+function open(_event: Event, row: TableRow<CustomerRow>) {
+  openRecord(row.original)
 }
 
 function onChanged(customer: CustomerDetail) {
-  selected.value = customer
+  show(customer)
   refresh()
 }
 
 function startAdd() {
   Object.assign(form, { type: 'business', name: '', phone: '', tin: '', contact_person: '', address: '' })
   formError.value = null
-  panel.value = 'add'
+  openNew()
 }
 
 async function add() {
   await run(async () => {
     const created = await api.post<Customer>('/customers', form)
     toast.add({ title: `${created.name} added`, description: 'Set a credit limit if they will charge purchases.', color: 'success', icon: 'i-lucide-check' })
-    selected.value = await api.get<CustomerDetail>(`/customers/${created.id}`)
-    opened.value = selected.value
-    panel.value = 'detail'
     refresh()
+    openRecord(created)
   })
 }
 const totals = computed(() => data.value?.meta.totals)
@@ -212,12 +193,12 @@ const isFirstLoad = computed(() => status.value === 'pending' && !data.value)
 
     <USlideover
       v-model:open="panelOpen"
-      :title="panel === 'add' ? 'Add customer' : (selected ?? opened)?.name"
+      :title="opened ? opened.name : 'Add customer'"
       :ui="{ content: 'max-w-xl', body: 'bg-concrete' }"
     >
       <template #body>
         <form
-          v-if="panel === 'add'"
+          v-if="!opened"
           class="flex flex-col gap-4"
           novalidate
           @submit.prevent="add"
@@ -270,7 +251,7 @@ const isFirstLoad = computed(() => status.value === 'pending' && !data.value)
               label="Cancel"
               color="neutral"
               variant="outline"
-              @click="panel = null"
+              @click="close"
             />
             <UButton
               type="submit"
@@ -289,7 +270,7 @@ const isFirstLoad = computed(() => status.value === 'pending' && !data.value)
           class="flex flex-col gap-5"
         >
           <div
-            v-if="!opened?.is_system"
+            v-if="!opened.is_system"
             class="grid grid-cols-2 gap-2"
           >
             <UiStatTile

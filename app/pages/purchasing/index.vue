@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Paginated, PurchaseOrder, PurchaseOrderStatus } from '~/types/api'
+import type { Paginated, PurchaseOrderRow, PurchaseOrderStatus } from '~/types/api'
 
 definePageMeta({ permission: 'manage-purchasing' })
 
@@ -9,7 +9,7 @@ const creating = ref(false)
 const { run } = useAction()
 const { showsSeveral } = useStores()
 
-const { data, status, refresh } = useAsyncData('purchase-orders', () => api.get<Paginated<PurchaseOrder>>('/purchase-orders'))
+const { data, status, refresh } = useAsyncData('purchase-orders', () => api.get<Paginated<PurchaseOrderRow>>('/purchase-orders'))
 
 const STATUS: Record<PurchaseOrderStatus, 'info' | 'warning' | 'success' | 'neutral' | 'error'> = {
   draft: 'neutral',
@@ -19,11 +19,11 @@ const STATUS: Record<PurchaseOrderStatus, 'info' | 'warning' | 'success' | 'neut
   cancelled: 'error'
 }
 
-function canReceive(order: PurchaseOrder): boolean {
+function canReceive(order: PurchaseOrderRow): boolean {
   return order.status === 'ordered' || order.status === 'partially_received'
 }
 
-async function markOrdered(order: PurchaseOrder) {
+async function markOrdered(order: PurchaseOrderRow) {
   await run(async () => {
     await api.patch(`/purchase-orders/${order.id}`, { status: 'ordered' })
     toast.add({ title: `${order.number} ordered`, color: 'success' })
@@ -90,7 +90,7 @@ function onSaved() {
               variant="soft"
             />
           </div>
-          <span class="text-[15px] font-semibold">{{ order.supplier?.name }}<template v-if="showsSeveral"> → {{ order.store?.name }}</template></span>
+          <span class="text-[15px] font-semibold">{{ order.supplier.name }}<template v-if="showsSeveral"> → {{ order.store.name }}</template></span>
           <span class="text-sm text-muted">
             {{ order.ordered_at ? `Ordered ${shortDate(order.ordered_at)}` : 'Draft' }}{{ order.due_date ? ` · due ${shortDate(order.due_date)}` : '' }} · {{ order.line_count }} line(s) · {{ peso(order.total) }}
           </span>

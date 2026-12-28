@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Brand, PriceChange, Product, Unit } from '~/types/api'
+import type { Brand, PriceChange, Product, ProductRef, Unit } from '~/types/api'
 
 /**
  * Add a product, or view and edit one when `product` is given: same sections, same field order.
@@ -8,7 +8,7 @@ import type { Brand, PriceChange, Product, Unit } from '~/types/api'
  * Levels and own prices are per store: of the picked store, or of every open store of the user.
  */
 const props = defineProps<{ product?: Product }>()
-const emit = defineEmits<{ saved: [product: Product], cancel: [], adjust: [], open: [product: Product] }>()
+const emit = defineEmits<{ saved: [product: Product], cancel: [], adjust: [], open: [product: ProductRef] }>()
 /** Something typed that isn't saved yet. */
 const dirty = defineModel<boolean>('dirty', { default: false })
 

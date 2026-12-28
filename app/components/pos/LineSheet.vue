@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { Product } from '~/types/api'
+import type { CounterProduct } from '~/types/api'
 
-const props = defineProps<{ product: Product | null, currentQty: number, discountPct: number, isNew: boolean }>()
+const props = defineProps<{ product: CounterProduct | null, currentQty: number, discountPct: number, isNew: boolean }>()
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ commit: [qty: number, discountPct: number], remove: [] }>()
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Category, Customer, HeldSale, Paginated, Product, Sale } from '~/types/api'
+import type { Category, CounterProduct, CustomerRow, HeldSale, HeldSaleRow, Paginated, Sale } from '~/types/api'
 
 definePageMeta({ layout: false, permission: 'use-pos' })
 
@@ -13,13 +13,13 @@ const pos = usePosStore()
 const { load: loadSettings } = useStoreSettings()
 const { counter } = useCounterStore()
 
-const products = ref<Product[]>([])
+const products = ref<CounterProduct[]>([])
 const categories = ref<Category[]>([])
 const category = ref<number | 'all'>('all')
 const search = ref('')
-const held = ref<HeldSale[]>([])
+const held = ref<HeldSaleRow[]>([])
 
-const lineSheet = reactive({ open: false, product: null as Product | null, qty: 0, discount: 0, isNew: true })
+const lineSheet = reactive({ open: false, product: null as CounterProduct | null, qty: 0, discount: 0, isNew: true })
 const payOpen = ref(false)
 const doneOpen = ref(false)
 const customerOpen = ref(false)
@@ -39,11 +39,11 @@ watch(() => pos.isEmpty, (isEmpty) => {
 
 /** Nothing to show before the counter has a store: the layout asks for it. */
 async function loadProducts() {
-  products.value = counter.value ? (await api.get<Paginated<Product>>('/products', { ...pos.inStore, is_active: 1, per_page: 500 })).data : []
+  products.value = counter.value ? (await api.get<Paginated<CounterProduct>>('/products', { ...pos.inStore, view: 'pos', is_active: 1, per_page: 500 })).data : []
 }
 
 async function loadHeld() {
-  held.value = counter.value ? await api.get<HeldSale[]>('/held-sales', pos.inStore) : []
+  held.value = counter.value ? await api.get<HeldSaleRow[]>('/held-sales', pos.inStore) : []
 }
 
 watch(() => counter.value?.id, () => {
@@ -55,7 +55,7 @@ async function start() {
   const loaded = await runLoad(() => Promise.all([
     loadProducts(),
     api.get<Category[]>('/categories'),
-    api.get<Paginated<Customer>>('/customers', { per_page: 1 }),
+    api.get<Paginated<CustomerRow>>('/customers', { per_page: 1 }),
     loadHeld(),
     loadSettings()
   ]))
@@ -96,11 +96,11 @@ const found = computed(() => searchList(
 const shown = computed(() => found.value.items)
 
 /** The SKU only takes room on a tile when it is what the search found. */
-function isFoundBySku(product: Product): boolean {
+function isFoundBySku(product: CounterProduct): boolean {
   return matchParts(product.sku, search.value).some(({ isMatch }) => isMatch)
 }
 
-function tile(product: Product) {
+function tile(product: CounterProduct) {
   const out = product.qty_available <= 0
   const low = !out && product.qty_available < product.reorder_level
 
@@ -111,12 +111,12 @@ function tile(product: Product) {
   }
 }
 
-function openLine(product: Product) {
+function openLine(product: CounterProduct) {
   const line = pos.lines.find(l => l.product.id === product.id)
   Object.assign(lineSheet, { open: true, product, qty: line?.qty ?? 0, discount: line?.discount_pct ?? 0, isNew: !line })
 }
 
-async function tap(product: Product) {
+async function tap(product: CounterProduct) {
   if (product.is_decimal_qty) {
     openLine(product)
 

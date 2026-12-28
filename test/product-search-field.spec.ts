@@ -2,18 +2,18 @@ import { mockNuxtImport, mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ProductsSearchField } from '#components'
-import type { Product } from '~/types/api'
+import type { ProductOption } from '~/types/api'
 
 const { get } = vi.hoisted(() => ({ get: vi.fn() }))
 mockNuxtImport('useApi', () => () => ({ get }))
 
-const product = (id: number, sku: string, name: string, more: Partial<Product> = {}) => ({
+const product = (id: number, sku: string, name: string, more: Partial<ProductOption> = {}) => ({
   id, sku, name, barcode: null, brand: null, unit: 'piece', is_active: true, qty_available: 5, stock_status: 'in_stock', selling: { price: 10 }, ...more
-}) as Product
+}) as ProductOption
 const cement = product(1, 'CEM-001', 'Portland Cement')
 const white = product(2, 'CEM-002', 'White Cement', { qty_available: 0 })
 
-function answer(products: Product[], isClose = false, total = products.length) {
+function answer(products: ProductOption[], isClose = false, total = products.length) {
   return { data: products, meta: { total, is_close_match: isClose } }
 }
 
@@ -54,7 +54,7 @@ describe('ProductsSearchField', () => {
     await type('cem')
     await wait()
 
-    expect(get).toHaveBeenCalledExactlyOnceWith('/products', { category_id: 3, search: 'cem', sort: 'relevance', per_page: 8 })
+    expect(get).toHaveBeenCalledExactlyOnceWith('/products', { category_id: 3, view: 'option', search: 'cem', sort: 'relevance', per_page: 8 })
     expect(options().map(text)[0]).toBe('All products matching “cem”7 products')
     expect(text(options()[1])).toContain('Portland Cement SKU CEM-001')
     expect([...options()[1]!.querySelectorAll('mark')].map(text)).toEqual(['Cem', 'CEM'])
@@ -133,7 +133,7 @@ describe('ProductsSearchField', () => {
     ['a blocked product', 'cem-002', answer([white])]
   ])('never adds %s on Enter', async (_, term, found) => {
     get.mockResolvedValue(found)
-    await mount({ isBlocked: ({ qty_available }: Product) => qty_available <= 0 })
+    await mount({ isBlocked: ({ qty_available }: ProductOption) => qty_available <= 0 })
     await type(term)
     await field.find('input').trigger('keydown', { key: 'Enter' })
     await wait()

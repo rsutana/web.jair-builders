@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Product, ProductListMeta } from '~/types/api'
+import type { ProductOption, ProductListMeta } from '~/types/api'
 
 /**
  * Filters above a product list (Products, Stock on hand): the search, which emits a tapped product as `pick`, and the pickers named in `by`,
@@ -15,7 +15,7 @@ const props = defineProps<{
   /** The list, and with it the catalog the pickers choose from, is on its way. */
   loading?: boolean
 }>()
-const emit = defineEmits<{ pick: [product: Product] }>()
+const emit = defineEmits<{ pick: [product: ProductOption] }>()
 
 const search = defineModel<string>('search', { required: true })
 

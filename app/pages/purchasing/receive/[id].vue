@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ActionResult, GoodsReceipt, Product, PurchaseOrder, ReceiptPreview } from '~/types/api'
+import type { ActionResult, GoodsReceipt, ProductOption, PurchaseOrder, ReceiptPreview } from '~/types/api'
 
 definePageMeta({ permission: 'manage-purchasing' })
 
@@ -64,7 +64,7 @@ async function load() {
 }
 onMounted(load)
 
-function addProduct(product: Product) {
+function addProduct(product: ProductOption) {
   if (!lines.value.some(line => line.product_id === product.id)) {
     lines.value.push({ key: `p-${product.id}`, purchase_order_line_id: null, product_id: product.id, name: product.name, unit: product.unit, is_decimal_qty: product.is_decimal_qty, ordered: null, outstanding: null, unit_cost: product.average_cost ?? 0, good: 0, damaged: 0 })
   }

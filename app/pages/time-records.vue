@@ -6,8 +6,7 @@ definePageMeta({ permission: 'manage-time-records' })
 const route = useRoute()
 const report = useTemplateRef<{ refresh: () => Promise<void> }>('report')
 const board = useTemplateRef<{ refresh: () => Promise<void> }>('board')
-const selected = ref<TimeEntry | null>(null)
-const open = useOpenWhile(selected)
+const { row: opened, record: selected, isOpen, open, close } = useRecordPanel<TimeEntry, TimeEntry>(id => `/time-records/${id}`)
 
 /** Kept in the URL with the period (`?employee=5&missing=1`). */
 const employee = computed(() => Number(route.query.employee) || 0)
@@ -23,7 +22,7 @@ function employeeItems(meta: TimeEntryList['meta'] | undefined) {
 }
 
 function onSaved() {
-  selected.value = null
+  close()
   report.value?.refresh()
   board.value?.refresh()
 }
@@ -43,7 +42,7 @@ function onSaved() {
       :empty="isMissing ? { title: 'No missing time-outs', description: 'Every shift on these days was timed out.' } : undefined"
       has-employee
       selectable
-      @select="(entry: TimeEntry) => { selected = entry }"
+      @select="(entry: TimeEntry) => open(entry)"
     >
       <template #filters="{ meta }">
         <USelect
@@ -72,9 +71,9 @@ function onSaved() {
     </TimeEntryReport>
 
     <USlideover
-      v-model:open="open"
-      :title="selected?.employee?.name"
-      :description="selected ? `${selected.type_label}, ${calendarDay(selected.work_date)}` : undefined"
+      v-model:open="isOpen"
+      :title="opened?.employee?.name"
+      :description="opened ? `${opened.type_label}, ${calendarDay(opened.work_date)}` : undefined"
       :ui="{ content: 'sm:max-w-xl', body: 'bg-default' }"
     >
       <template #body>
@@ -84,6 +83,7 @@ function onSaved() {
           :entry="selected"
           @saved="onSaved"
         />
+        <UiPanelSkeleton v-else />
       </template>
     </USlideover>
   </AppPagePanel>

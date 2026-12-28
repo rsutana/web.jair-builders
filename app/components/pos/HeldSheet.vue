@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { HeldSale } from '~/types/api'
+import type { HeldSale, HeldSaleRow } from '~/types/api'
 
 const open = defineModel<boolean>('open', { default: false })
-const props = defineProps<{ items: HeldSale[] }>()
+const props = defineProps<{ items: HeldSaleRow[] }>()
 const emit = defineEmits<{ changed: [] }>()
 
 const api = useApi()
@@ -11,7 +11,7 @@ const toast = useToast()
 const { busy, run } = useAction()
 const busyId = ref<number | null>(null)
 
-async function resume(held: HeldSale) {
+async function resume(held: HeldSaleRow) {
   if (!pos.isEmpty) {
     toast.add({ title: 'Hold or finish the current sale first.', color: 'warning' })
 
@@ -26,7 +26,7 @@ async function resume(held: HeldSale) {
   })
 }
 
-async function discard(held: HeldSale) {
+async function discard(held: HeldSaleRow) {
   busyId.value = held.id
   await run(async () => {
     await api.del(`/held-sales/${held.id}`)
@@ -56,8 +56,8 @@ async function discard(held: HeldSale) {
           class="flex items-center justify-end gap-3 rounded-xl bg-default p-3 ring ring-line max-sm:flex-wrap"
         >
           <div class="flex min-w-0 flex-1 flex-col max-sm:basis-full">
-            <span class="font-semibold">{{ held.number }} · {{ held.customer?.name }}</span>
-            <span class="text-sm text-muted">{{ held.lines?.length }} line(s) · about {{ peso(held.estimated_total) }} · {{ when(held.created_at) }} · {{ held.user?.name }}</span>
+            <span class="font-semibold">{{ held.number }} · {{ held.customer.name }}</span>
+            <span class="text-sm text-muted">{{ held.line_count }} line(s) · about {{ peso(held.estimated_total) }} · {{ when(held.created_at) }} · {{ held.user.name }}</span>
           </div>
           <UButton
             label="Discard"

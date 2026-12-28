@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import type { Product } from '~/types/api'
+import type { ProductOption } from '~/types/api'
 
 /** Products that look like the one being typed in: same SKU, same barcode or a name like it. Empty when there are none. */
 const props = defineProps<{ sku: string, name: string, barcode: string }>()
-const emit = defineEmits<{ open: [product: Product] }>()
+const emit = defineEmits<{ open: [product: ProductOption] }>()
 
 const api = useApi()
 // Only a hint: the form works without it.
 const { run } = useAction({ isSilent: true })
-const products = ref<Product[]>([])
+const products = ref<ProductOption[]>([])
 const typed = computed(() => ({ sku: props.sku.trim(), name: props.name.trim(), barcode: props.barcode.trim() }))
 const key = computed(() => JSON.stringify(typed.value))
 
 watchDebounced(key, async (asked) => {
-  const found = Object.values(typed.value).some(Boolean) ? await run(() => api.get<Product[]>('/products/similar', typed.value)) : []
+  const found = Object.values(typed.value).some(Boolean) ? await run(() => api.get<ProductOption[]>('/products/similar', typed.value)) : []
   if (asked === key.value) {
     products.value = found ?? []
   }

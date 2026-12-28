@@ -1,10 +1,10 @@
 import { defineStore } from 'pinia'
-import type { CartLineInput, Customer, OwnerAuthorization, Product, RequiredAuthorization, SaleQuote } from '~/types/api'
+import type { CartLineInput, CounterProduct, CustomerRow, OwnerAuthorization, RequiredAuthorization, SaleQuote } from '~/types/api'
 import type { ApiError } from '~/utils/api-error'
 import { uncovered } from '~/utils/authorizations'
 
 export interface CartLine {
-  product: Product
+  product: CounterProduct
   qty: number
   discount_pct: number
 }
@@ -22,8 +22,8 @@ export const usePosStore = defineStore('pos', () => {
   const api = useApi()
   const { counter } = useCounterStore()
   const lines = ref<CartLine[]>([])
-  const customer = ref<Customer | null>(null)
-  const walkIn = ref<Customer | null>(null)
+  const customer = ref<CustomerRow | null>(null)
+  const walkIn = ref<CustomerRow | null>(null)
   const quote = ref<SaleQuote | null>(null)
   const quoting = ref(false)
   const authorizations = ref<OwnerAuthorization[]>([])
@@ -85,7 +85,7 @@ export const usePosStore = defineStore('pos', () => {
     }
   }
 
-  async function setLine(product: Product, qty: number, discountPct = 0): Promise<void> {
+  async function setLine(product: CounterProduct, qty: number, discountPct = 0): Promise<void> {
     const previous = snapshot()
     const index = lines.value.findIndex(line => line.product.id === product.id)
 
@@ -101,7 +101,7 @@ export const usePosStore = defineStore('pos', () => {
     await requote(previous)
   }
 
-  async function addOne(product: Product): Promise<void> {
+  async function addOne(product: CounterProduct): Promise<void> {
     const line = lines.value.find(l => l.product.id === product.id)
     await setLine(product, (line?.qty ?? 0) + 1, line?.discount_pct ?? 0)
   }
@@ -120,12 +120,12 @@ export const usePosStore = defineStore('pos', () => {
     await requote(snapshot())
   }
 
-  async function setCustomer(next: Customer): Promise<void> {
+  async function setCustomer(next: CustomerRow): Promise<void> {
     customer.value = next
     await requote(snapshot())
   }
 
-  async function restore(next: Customer, restored: CartLine[]): Promise<void> {
+  async function restore(next: CustomerRow, restored: CartLine[]): Promise<void> {
     customer.value = next
     lines.value = restored
     authorizations.value = []

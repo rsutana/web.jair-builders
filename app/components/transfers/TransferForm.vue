@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ActionResult, Product, StockTransfer, Store } from '~/types/api'
+import type { ActionResult, ProductOption, StockTransfer, Store } from '~/types/api'
 
 /** Sends goods from one of the user's stores to any other. They leave its stock right away and wait to be counted there. */
 const emit = defineEmits<{ sent: [], cancel: [] }>()
@@ -14,7 +14,7 @@ const { run: runLoad } = useAction()
 const stores = ref<Store[]>([])
 const to = ref<number>()
 const note = ref('')
-const lines = ref<{ product: Product, qty?: number }[]>([])
+const lines = ref<{ product: ProductOption, qty?: number }[]>([])
 
 const destinations = computed(() => stores.value.filter(({ id, is_active }) => is_active && id !== from.value))
 const isReady = computed(() => !!from.value && !!to.value && lines.value.length > 0 && lines.value.every(({ qty: amount }) => !!amount))
@@ -30,7 +30,7 @@ watch(from, () => {
   if (to.value === from.value) to.value = undefined
 })
 
-function add(product: Product) {
+function add(product: ProductOption) {
   if (!lines.value.some(line => line.product.id === product.id)) {
     lines.value.push({ product })
   }

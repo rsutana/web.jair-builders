@@ -1,22 +1,22 @@
 <script setup lang="ts">
-import type { Customer, Paginated } from '~/types/api'
+import type { Customer, CustomerRow, Paginated } from '~/types/api'
 
 const open = defineModel<boolean>('open', { default: false })
-const emit = defineEmits<{ pick: [customer: Customer] }>()
+const emit = defineEmits<{ pick: [customer: CustomerRow] }>()
 
 const api = useApi()
 const pos = usePosStore()
 const toast = useToast()
 const search = ref('')
 const debounced = refDebounced(search, 250)
-const customers = ref<Customer[]>([])
+const customers = ref<CustomerRow[]>([])
 const adding = ref(false)
 const form = reactive({ name: '', phone: '', type: 'individual' })
 const { busy: loading, run: runLoad } = useAction()
 const { error, run } = useAction()
 
 async function load() {
-  const page = await runLoad(() => api.get<Paginated<Customer>>('/customers', { search: debounced.value || undefined, per_page: 50 }))
+  const page = await runLoad(() => api.get<Paginated<CustomerRow>>('/customers', { search: debounced.value || undefined, per_page: 50 }))
   if (page) {
     customers.value = page.data
   }
@@ -34,7 +34,7 @@ watch(debounced, load)
 const { tiles } = useLookups()
 const types = computed(() => tiles('customer-types', row => row.code !== 'system'))
 
-function pick(customer: Customer) {
+function pick(customer: CustomerRow) {
   emit('pick', customer)
   open.value = false
 }
@@ -47,7 +47,7 @@ async function add() {
   }
 }
 
-function statusColor(customer: Customer): 'success' | 'warning' | 'error' | 'neutral' {
+function statusColor(customer: CustomerRow): 'success' | 'warning' | 'error' | 'neutral' {
   return customer.status === 'on_hold' ? 'error' : customer.status === 'overdue' ? 'warning' : customer.has_credit ? 'success' : 'neutral'
 }
 </script>

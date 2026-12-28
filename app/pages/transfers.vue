@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { TableColumn, TableRow } from '@nuxt/ui'
-import type { Paginated, StockTransfer } from '~/types/api'
+import type { Paginated, StockTransfer, StockTransferRow } from '~/types/api'
 
 definePageMeta({
   permission: 'transfer-stock',
@@ -21,8 +21,7 @@ const search = ref('')
 const debounced = refDebounced(search, 250)
 const page = ref(1)
 const creating = ref(false)
-const selected = ref<StockTransfer | null>(null)
-const panelOpen = useOpenWhile(selected)
+const { row: opened, record: selected, isOpen: panelOpen, open: openRecord, set: show } = useRecordPanel<StockTransferRow, StockTransfer>(id => `/transfers/${id}`)
 const counting = ref(false)
 
 const VIEWS = [
@@ -37,7 +36,7 @@ watch([view, debounced, storeId], () => {
   page.value = 1
 })
 
-const { data: list, status, refresh } = useAsyncData('transfers', () => api.get<Paginated<StockTransfer> & { meta: { counts: { incoming: number, sent: number } } }>('/transfers', {
+const { data: list, status, refresh } = useAsyncData('transfers', () => api.get<Paginated<StockTransferRow> & { meta: { counts: { incoming: number, sent: number } } }>('/transfers', {
   filter: view.value.value,
   search: debounced.value.trim() || undefined,
   page: page.value,
@@ -46,7 +45,7 @@ const { data: list, status, refresh } = useAsyncData('transfers', () => api.get<
 
 const views = computed(() => VIEWS.map(({ value, label, icon }) => ({ value, label, icon, count: value === 'done' ? undefined : list.value?.meta.counts[value] })))
 
-const columns: TableColumn<StockTransfer>[] = [
+const columns: TableColumn<StockTransferRow>[] = [
   { accessorKey: 'number', header: 'Transfer', meta: mainColumn },
   { accessorKey: 'from_store', header: 'From', meta: hideBelow.md },
   { accessorKey: 'to_store', header: 'To', meta: hideBelow.md },
@@ -56,9 +55,9 @@ const columns: TableColumn<StockTransfer>[] = [
   openColumn()
 ]
 
-function open(_event: Event, row: TableRow<StockTransfer>) {
+function open(_event: Event, row: TableRow<StockTransferRow>) {
   counting.value = false
-  selected.value = row.original
+  openRecord(row.original)
 }
 
 function onSent() {
@@ -73,7 +72,7 @@ function onSent() {
 }
 
 function onChanged(transfer: StockTransfer) {
-  selected.value = transfer
+  show(transfer)
   loadNavBadges()
   refresh()
 }
@@ -203,8 +202,8 @@ function onChanged(transfer: StockTransfer) {
 
     <USlideover
       v-model:open="panelOpen"
-      :title="counting ? `Receive ${selected?.number ?? ''}` : selected?.number"
-      :description="counting ? `From ${selected?.from_store.name ?? ''}` : undefined"
+      :title="counting ? `Receive ${opened?.number ?? ''}` : opened?.number"
+      :description="counting ? `From ${opened?.from_store.name ?? ''}` : undefined"
       :dismissible="!counting"
       :ui="{ content: 'sm:max-w-xl', body: 'bg-default' }"
     >
@@ -215,6 +214,10 @@ function onChanged(transfer: StockTransfer) {
           v-model:counting="counting"
           :transfer="selected"
           @changed="onChanged"
+        />
+        <UiPanelSkeleton
+          v-else
+          look="detail"
         />
       </template>
     </USlideover>

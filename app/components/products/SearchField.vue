@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Product } from '~/types/api'
+import type { ProductOption } from '~/types/api'
 
 /**
  * Product search with a preview of what matches: any word order, small misspellings, letters marked.
@@ -19,12 +19,12 @@ const props = defineProps<{
   query?: Record<string, unknown>
   disabled?: boolean
   /** Products that are listed but can't be picked. */
-  isBlocked?: (product: Product) => boolean
+  isBlocked?: (product: ProductOption) => boolean
 }>()
-const emit = defineEmits<{ pick: [product: Product] }>()
+const emit = defineEmits<{ pick: [product: ProductOption] }>()
 const applied = defineModel<string>({ default: '' })
 
-interface Row { type?: 'label', label?: string, value?: string, all?: boolean, product?: Product, disabled?: boolean, class?: string, onSelect?: (event: Event) => void }
+interface Row { type?: 'label', label?: string, value?: string, all?: boolean, product?: ProductOption, disabled?: boolean, class?: string, onSelect?: (event: Event) => void }
 
 const { term, found, isLoading, settle, clear } = useProductSearch({ storeId: () => props.storeId, query: () => props.query })
 const field = useTemplateRef('field')
@@ -102,7 +102,7 @@ function apply(event?: Event) {
   isOpen.value = false
 }
 
-function pick(product: Product, event?: Event) {
+function pick(product: ProductOption, event?: Event) {
   event?.preventDefault()
   isOpen.value = false
   if (props.showAll) {
@@ -165,7 +165,7 @@ function onLeave() {
   if (props.showAll) applied.value = typed.value
 }
 
-function availability(product: Product): { text: string, class: string } {
+function availability(product: ProductOption): { text: string, class: string } {
   if (product.stock_status === 'not_stocked') return { text: 'Not stocked here', class: 'text-muted' }
   if (product.qty_available <= 0) return { text: 'None available', class: 'text-error' }
 

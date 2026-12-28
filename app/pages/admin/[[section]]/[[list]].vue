@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { LookupName, Role, Store, StoreSettings, User } from '~/types/api'
+import type { LookupName, Role, Store, StoreSettings, User, UserRow } from '~/types/api'
 import type { UserSecret } from '~/components/admin/UserForm.vue'
 
 // One page for all sections: unsaved settings survive going from one to another.
@@ -14,16 +14,18 @@ const auth = useAuthStore()
 const { settings, load } = useStoreSettings()
 const lookupsApi = useLookups()
 const { lookups, options: lookupOptions } = lookupsApi
-const { data: roles, status: rolesStatus, refresh: refreshRoles } = useAsyncData('roles', () => api.get<Role[]>('/roles'))
+// Each section asks for its own data when it is opened (`SECTION_DATA`), not for that of the others.
+const whenOpened = { immediate: false }
+const { data: roles, status: rolesStatus, refresh: refreshRoles } = useAsyncData('roles', () => api.get<Role[]>('/roles'), whenOpened)
 const draft = ref<Draft | null>(null)
 const { busy: saving, run: runSave } = useAction()
 const { run } = useAction()
 
-const { data: users, status: usersStatus, refresh: refreshUsers } = useAsyncData('users', () => api.get<User[]>('/users'))
-const { data: numbering, status: numberingStatus, refresh: refreshNumbering } = useAsyncData('numbering', () => api.get<{ type: string, label: string, store: string | null, next: string }[]>('/settings/numbering'))
-const { data: stores, status: storesStatus, refresh: refreshStores } = useAsyncData('stores', () => api.get<Store[]>('/stores'))
+const { data: users, status: usersStatus, refresh: refreshUsers } = useAsyncData('users', () => api.get<UserRow[]>('/users'), whenOpened)
+const { data: numbering, status: numberingStatus, refresh: refreshNumbering } = useAsyncData('numbering', () => api.get<{ type: string, label: string, store: string | null, next: string }[]>('/settings/numbering'), whenOpened)
+const { data: stores, status: storesStatus, refresh: refreshStores } = useAsyncData('stores', () => api.get<Store[]>('/stores'), whenOpened)
 const { hasBranches } = useStores()
-const { data: exports, status: exportsStatus, refresh: refreshExports } = useAsyncData('exports', () => api.get<{ id: number, status: string, requested_by: string, created_at: string, completed_at: string | null }[]>('/exports'))
+const { data: exports, status: exportsStatus, refresh: refreshExports } = useAsyncData('exports', () => api.get<{ id: number, status: string, requested_by: string, created_at: string, completed_at: string | null }[]>('/exports'), whenOpened)
 
 /** A user's line names their role and stores, so the list waits for all three. */
 const areUsersReady = computed(() => !!(users.value && roles.value && stores.value))
@@ -41,7 +43,6 @@ async function loadSettings() {
     draft.value = { ...loaded }
   }
 }
-onMounted(loadSettings)
 
 const editableLists: { name: LookupName, title: string }[] = [
   { name: 'units', title: 'Units' },
@@ -85,13 +86,18 @@ const { sections, tab } = useTabSections('/admin', [
     { value: 'backups', label: 'Backups', icon: 'i-lucide-archive' }
   ] }
 ])
+/** Asked again each time the section opens; what was there stays on screen meanwhile. Unsaved settings are kept. */
+const SECTION_DATA: Record<string, () => unknown> = {
+  users: reloadUsers,
+  stores: () => refreshStores(),
+  rules: () => draft.value ?? loadSettings(),
+  business: () => Promise.all([draft.value ?? loadSettings(), refreshNumbering()]),
+  backups: () => refreshExports()
+}
+watch(tab, section => SECTION_DATA[section]?.(), { immediate: true })
+
 /** The list shown in Lists, kept in the URL (`/admin/lists/units`); unknown opens the first. */
 const currentList = computed(() => editableLists.find(list => list.name === route.params.list) ?? editableLists[0]!)
-
-/** A new store changes the document numbers shown too. */
-function reloadStores() {
-  return Promise.all([refreshStores(), refreshNuxtData('numbering')])
-}
 
 async function reloadLookups() {
   await lookupsApi.load(true)
@@ -152,26 +158,21 @@ const inclOptions = [
 ]
 
 // Users
-const userFormOpen = ref(false)
-const editingUser = ref<User | null>(null)
+/** The panel adds a user, or edits the one that was opened: notes and emergency contact are not in the list. */
+const { row: openedUser, record: editingUser, isOpen: userFormOpen, open: openUser, openNew: addUser, close: closeUserForm } = useRecordPanel<UserRow, User>(id => `/users/${id}`)
 const secret = ref<UserSecret | null>(null)
-const pinFor = ref<User | null>(null)
+const pinFor = ref<UserRow | null>(null)
 const pinValue = ref('')
 const secretOpen = useOpenWhile(secret)
 const pinOpen = useOpenWhile(pinFor)
 
-function openUserForm(user: User | null) {
-  editingUser.value = user
-  userFormOpen.value = true
-}
-
 function onUserSaved(created: UserSecret | null) {
-  userFormOpen.value = false
+  closeUserForm()
   secret.value = created
   refreshUsers()
 }
 
-function userLine(user: User): string {
+function userLine(user: UserRow): string {
   const login = user.signs_in_with_pin ? (user.has_app_login ? mobileNumber(user.mobile) : 'No app login') : user.email ?? user.username
 
   const works = !hasBranches.value ? '' : roleSeesAllStores(user.role) ? 'All stores · ' : `${stores.value?.filter(({ id }) => user.store_ids?.includes(id)).map(({ name }) => name).join(', ') || 'No store'} · `
@@ -179,7 +180,7 @@ function userLine(user: User): string {
   return `${works}${login} · ${user.is_active ? (user.last_login_at ? `Signed in ${when(user.last_login_at)}` : 'Never signed in') : 'Deactivated'}`
 }
 
-async function toggleActive(user: User) {
+async function toggleActive(user: UserRow) {
   await run(async () => {
     await api.patch(`/users/${user.id}`, { is_active: !user.is_active })
     toast.add({ title: user.is_active ? `${user.name} deactivated. They can no longer sign in.` : `${user.name} reactivated.`, color: 'neutral' })
@@ -187,7 +188,7 @@ async function toggleActive(user: User) {
   })
 }
 
-async function resetPassword(user: User) {
+async function resetPassword(user: UserRow) {
   const result = await run(() => api.post<{ temporary_password: string }>(`/users/${user.id}/reset-password`))
   if (result) {
     secret.value = { name: user.name, kind: 'password', value: result.temporary_password }
@@ -232,7 +233,7 @@ async function startExport() {
               icon="i-lucide-user-plus"
               color="secondary"
               :disabled="!areUsersReady"
-              @click="openUserForm(null)"
+              @click="addUser"
             />
           </div>
 
@@ -271,7 +272,7 @@ async function startExport() {
                 color="neutral"
                 variant="outline"
                 :aria-label="`Edit ${user.name}`"
-                @click="openUserForm(user)"
+                @click="openUser(user)"
               />
               <UButton
                 v-if="!user.signs_in_with_pin"
@@ -300,7 +301,7 @@ async function startExport() {
 
         <AdminRoleEditor
           v-else-if="tab === 'roles'"
-          @changed="() => { refreshRoles(); refreshUsers(); reloadLookups() }"
+          @changed="reloadLookups"
         />
 
         <UiLoadError
@@ -310,9 +311,9 @@ async function startExport() {
         />
         <AdminStoreEditor
           v-else-if="tab === 'stores'"
-          :loading="storesStatus === 'pending'"
+          :loading="!stores"
           :stores="stores ?? []"
-          :reload="reloadStores"
+          :reload="refreshStores"
         />
 
         <AdminCategoryEditor v-else-if="tab === 'categories'" />
@@ -578,17 +579,19 @@ async function startExport() {
 
     <USlideover
       v-model:open="userFormOpen"
-      :title="editingUser ? `Edit ${editingUser.name}` : 'Add user'"
+      :title="openedUser ? `Edit ${openedUser.name}` : 'Add user'"
       :ui="{ content: 'sm:max-w-xl', body: 'bg-default' }"
     >
       <template #body>
+        <UiPanelSkeleton v-if="openedUser && !editingUser" />
         <AdminUserForm
+          v-else
           :key="editingUser?.id ?? 'new'"
           :user="editingUser"
           :roles="roles ?? []"
           :stores="stores ?? []"
           @saved="onUserSaved"
-          @cancel="userFormOpen = false"
+          @cancel="closeUserForm"
         />
       </template>
     </USlideover>

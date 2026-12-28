@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Sale, SaleReturn } from '~/types/api'
 
-/** One sale in the slide panel: items, totals and returns, with reprint, return and void. `lines` arrive after it opens. */
+/** One sale in the slide panel: items, totals and returns, with reprint, return and void. */
 const props = defineProps<{ sale: Sale }>()
 const emit = defineEmits<{ changed: [sale: Sale] }>()
 /** The return form is shown instead of the details. */
@@ -35,7 +35,7 @@ function returnedText(line: NonNullable<SaleReturn['lines']>[number]): string {
 
 <template>
   <SalesReturnPanel
-    v-if="returning && sale.lines"
+    v-if="returning"
     :key="sale.id"
     :sale="sale"
     @done="onReturned"
@@ -71,7 +71,7 @@ function returnedText(line: NonNullable<SaleReturn['lines']>[number]): string {
         label="Return items"
         icon="i-lucide-undo-2"
         color="secondary"
-        :disabled="!sale.can_return || !sale.lines"
+        :disabled="!sale.can_return"
         @click="returning = true"
       />
       <UButton
@@ -113,14 +113,6 @@ function returnedText(line: NonNullable<SaleReturn['lines']>[number]): string {
           </tr>
         </thead>
         <tbody>
-          <tr v-if="!sale.lines">
-            <td
-              colspan="5"
-              class="py-2.5"
-            >
-              <USkeleton class="h-11 w-full" />
-            </td>
-          </tr>
           <tr
             v-for="line in sale.lines"
             :key="line.id"
