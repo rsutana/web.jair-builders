@@ -15,10 +15,8 @@ export type BrandCategoryFilter = 'all' | 'none' | number
  */
 export function groupBrands(brands: Brand[], categories: Category[], options: { search?: string, filter?: BrandCategoryFilter, descending?: boolean } = {}): BrandGroup[] {
   const { search = '', filter = 'all', descending = false } = options
-  const term = search.trim().toLowerCase()
   const known = new Set(categories.map(category => category.id))
-  const matches = brands
-    .filter(brand => brand.name.toLowerCase().includes(term))
+  const matches = [...searchList(brands, search, ({ name }) => ({ name })).items]
     .sort((a, b) => a.name.localeCompare(b.name) * (descending ? -1 : 1))
 
   return [

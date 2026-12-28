@@ -79,13 +79,18 @@ const categoryOptions = computed(() => [
 /** Beside the wide cart the categories fill two even rows; more rows only when cards would get narrower than 76px. */
 const categoryColumns = computed(() => Math.ceil(categoryOptions.value.length / 2))
 
-const shown = computed(() => {
-  const term = search.value.trim().toLowerCase()
+/** The tiles are the preview of the search: best match first, close spellings when nothing matches as typed. */
+const found = computed(() => searchList(
+  products.value.filter(product => category.value === 'all' || product.category_id === category.value),
+  search.value,
+  productText
+))
+const shown = computed(() => found.value.items)
 
-  return products.value.filter(product =>
-    (category.value === 'all' || product.category_id === category.value)
-    && (!term || product.name.toLowerCase().includes(term) || product.sku.toLowerCase().includes(term) || product.brand?.name.toLowerCase().includes(term) || product.barcode === term))
-})
+/** The SKU only takes room on a tile when it is what the search found. */
+function isFoundBySku(product: Product): boolean {
+  return matchParts(product.sku, search.value).some(({ isMatch }) => isMatch)
+}
 
 function tile(product: Product) {
   const out = product.qty_available <= 0
@@ -113,9 +118,9 @@ async function tap(product: Product) {
 }
 
 async function onScan() {
-  const term = search.value.trim().toLowerCase()
-  const exact = products.value.find(p => p.sku.toLowerCase() === term || p.barcode === term)
-  const hit = exact ?? (shown.value.length === 1 ? shown.value[0] : undefined)
+  const exact = products.value.find(product => isProductCode(product, search.value))
+  // A close spelling is a guess: it takes a tap on the tile.
+  const hit = exact ?? (search.value.trim() && shown.value.length === 1 && !found.value.isClose ? shown.value[0] : undefined)
 
   if (hit) {
     search.value = ''
@@ -210,6 +215,13 @@ function lineTag(productId: number): { text: string, warn: boolean } | null {
           :style="{ '--category-columns': categoryColumns }"
         />
         <div class="min-h-0 flex-1 overflow-y-auto">
+          <p
+            v-if="found.isClose"
+            class="pb-2 text-sm text-muted"
+            role="status"
+          >
+            No exact match for “{{ search.trim() }}”. Showing the closest.
+          </p>
           <UEmpty
             v-if="!shown.length"
             icon="i-lucide-package-search"
@@ -243,11 +255,26 @@ function lineTag(productId: number): { text: string, warn: boolean } | null {
                   </span>
                   <span class="min-w-0 truncate text-xs font-medium text-muted">{{ product.category.name }}</span>
                 </span>
-                <span class="line-clamp-2 text-[15px] leading-snug font-semibold">{{ product.name }}</span>
+                <span class="line-clamp-2 text-[15px] leading-snug font-semibold"><UiMatchText
+                  :text="product.name"
+                  :term="search"
+                  :is-close="found.isClose"
+                /></span>
                 <span
                   v-if="product.brand"
                   class="line-clamp-1 text-sm text-muted"
-                >{{ product.brand.name }}</span>
+                ><UiMatchText
+                  :text="product.brand.name"
+                  :term="search"
+                  :is-close="found.isClose"
+                /></span>
+                <span
+                  v-if="isFoundBySku(product)"
+                  class="line-clamp-1 text-sm text-muted"
+                >SKU <UiMatchText
+                  :text="product.sku"
+                  :term="search"
+                /></span>
               </span>
               <span class="flex flex-col gap-1.5">
                 <span class="font-display text-lg font-bold">{{ peso(product.selling.price) }} <span class="text-sm font-normal text-muted">/ {{ product.unit }}</span></span>

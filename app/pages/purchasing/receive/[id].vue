@@ -32,9 +32,8 @@ const lines = ref<CountLine[]>([])
 const preview = ref<ReceiptPreview | null>(null)
 const receipt = ref<GoodsReceipt | null>(null)
 const { busy, run } = useAction()
-const { chosen: storeChosen, mustChoose, isMissing: isStoreMissing, payload: inStore } = useStoreChoice()
+const { chosen: storeChosen, mustChoose, target: storeTarget, isMissing: isStoreMissing, payload: inStore } = useStoreChoice()
 const { hasBranches } = useStores()
-const { term: productSearch, results: productResults, clear: clearSearch } = useProductSearch()
 
 onMounted(async () => {
   if (isDirect) {
@@ -62,7 +61,6 @@ function addProduct(product: Product) {
   if (!lines.value.some(line => line.product_id === product.id)) {
     lines.value.push({ key: `p-${product.id}`, purchase_order_line_id: null, product_id: product.id, name: product.name, unit: product.unit, is_decimal_qty: product.is_decimal_qty, ordered: null, outstanding: null, unit_cost: product.average_cost ?? 0, good: 0, damaged: 0 })
   }
-  clearSearch()
 }
 
 function flag(line: CountLine): { label: string, color: 'neutral' | 'warning' | 'error' | 'success' } {
@@ -203,32 +201,14 @@ const supplierItems = computed(() => suppliers.value.map(s => ({ label: s.name, 
 
       <div
         v-if="isDirect"
-        class="relative max-w-xl"
+        class="max-w-xl"
       >
-        <UInput
-          v-model="productSearch"
-          icon="i-lucide-search"
-          placeholder="Add a product by name or SKU"
-          class="w-full"
-          aria-label="Add product"
+        <ProductsSearchField
+          label="Add product"
+          placeholder="Add a product by name, brand, SKU or barcode"
+          :store-id="storeTarget"
+          @pick="addProduct"
         />
-        <ul
-          v-if="productResults.length"
-          class="absolute inset-x-0 z-10 mt-1 max-h-64 overflow-y-auto rounded-xl bg-default shadow-lg ring ring-line"
-        >
-          <li
-            v-for="product in productResults"
-            :key="product.id"
-          >
-            <button
-              type="button"
-              class="flex min-h-12 w-full items-center px-3 text-left hover:bg-sand"
-              @click="addProduct(product)"
-            >
-              {{ product.name }} <span class="ms-2 text-sm text-muted">{{ product.sku }}</span>
-            </button>
-          </li>
-        </ul>
       </div>
 
       <div class="flex flex-col gap-2">

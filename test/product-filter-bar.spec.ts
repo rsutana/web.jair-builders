@@ -1,6 +1,6 @@
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { ProductsFilterBar, UiChipGroup, USelectMenu } from '#components'
+import { ProductsFilterBar, ProductsSearchField, UiChipGroup, USelectMenu } from '#components'
 import type { Brand, Category } from '~/types/api'
 
 describe('ProductsFilterBar', () => {
@@ -36,5 +36,11 @@ describe('ProductsFilterBar', () => {
     const groups = brand!.props('items') as { label: string }[][]
 
     expect(groups.map(group => group.map(({ label }) => label))).toEqual([['Tools', 'DEWALT'], ['Other brands', 'Boysen']])
+  })
+
+  it('counts search results within the filters of the list', async () => {
+    const bar = await mountSuspended(ProductsFilterBar, { route: '/login?category=1&filter=low', props: { by: ['level', 'category'], placeholder: 'Search', search: '', within: { is_active: 1 } } })
+
+    expect(bar.findComponent(ProductsSearchField).props('query')).toMatchObject({ category_id: 1, filter: 'low', is_active: 1 })
   })
 })

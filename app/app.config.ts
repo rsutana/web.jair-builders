@@ -53,6 +53,7 @@ export default defineAppConfig({
     textarea: { compoundVariants: fieldText },
     select: { variants: { size: optionSizes }, compoundVariants: fieldText },
     selectMenu: { variants: { size: optionSizes }, compoundVariants: fieldText },
+    inputMenu: { variants: { size: optionSizes }, compoundVariants: fieldText },
     inputNumber: {
       variants: { size: { lg: 'min-h-12', xl: 'min-h-12' } },
       compoundVariants: [

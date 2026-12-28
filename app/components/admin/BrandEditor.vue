@@ -71,10 +71,9 @@ function alsoIn({ brand, group }: Row): string {
         class="w-full sm:max-w-xs sm:flex-1"
         aria-label="Search brands"
       />
-      <USelectMenu
+      <UiSearchSelect
         v-model="filter"
         :items="filterItems"
-        value-key="value"
         :icon="filterIcon"
         :search-input="{ placeholder: 'Find category' }"
         class="w-full sm:w-56"
@@ -124,7 +123,11 @@ function alsoIn({ brand, group }: Row): string {
             v-if="row.original.brand"
             class="flex flex-col sm:ps-13"
           >
-            <span class="font-semibold whitespace-normal text-highlighted">{{ row.original.brand.name }}</span>
+            <span class="font-semibold whitespace-normal text-highlighted"><UiMatchText
+              :text="row.original.brand.name"
+              :term="search"
+              is-close
+            /></span>
             <span
               v-if="alsoIn(row.original)"
               class="text-sm whitespace-normal text-muted"

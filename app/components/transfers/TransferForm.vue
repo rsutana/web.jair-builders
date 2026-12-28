@@ -8,7 +8,6 @@ const api = useApi()
 const toast = useToast()
 const { nameOf } = useStores()
 const { chosen: fromChosen, mustChoose, target: from, payload: inStore } = useStoreChoice()
-const { term, results, clear } = useProductSearch(8, from)
 const { busy, error, run } = useAction()
 const { run: runLoad } = useAction()
 
@@ -28,7 +27,6 @@ onMounted(async () => {
 // The quantities are what the sending store has.
 watch(from, () => {
   lines.value = []
-  clear()
   if (to.value === from.value) to.value = undefined
 })
 
@@ -36,7 +34,6 @@ function add(product: Product) {
   if (!lines.value.some(line => line.product.id === product.id)) {
     lines.value.push({ product })
   }
-  clear()
 }
 
 async function send() {
@@ -86,36 +83,15 @@ async function send() {
       />
     </div>
 
-    <div class="relative">
-      <UInput
-        v-model="term"
-        icon="i-lucide-search"
-        :placeholder="from ? 'Add a product by name, SKU or barcode' : 'Pick the sending store first'"
-        :disabled="!from"
-        class="w-full"
-        aria-label="Add product"
-        @keydown.enter.prevent
-      />
-      <ul
-        v-if="results.length"
-        class="absolute inset-x-0 z-10 mt-1 max-h-64 overflow-y-auto rounded-xl bg-default shadow-lg ring ring-line"
-      >
-        <li
-          v-for="product in results"
-          :key="product.id"
-        >
-          <button
-            type="button"
-            class="flex min-h-12 w-full items-center justify-between gap-3 px-3 text-left hover:bg-sand disabled:opacity-60"
-            :disabled="product.qty_available <= 0"
-            @click="add(product)"
-          >
-            <span>{{ product.name }} <span class="text-sm text-muted">· {{ product.sku }}</span></span>
-            <span class="shrink-0 text-sm text-muted">{{ product.qty_available > 0 ? `${qty(product.qty_available, product.unit)} available` : 'None here' }}</span>
-          </button>
-        </li>
-      </ul>
-    </div>
+    <ProductsSearchField
+      :key="from"
+      label="Add product"
+      :placeholder="from ? 'Add a product by name, brand, SKU or barcode' : 'Pick the sending store first'"
+      :store-id="from"
+      :disabled="!from"
+      :is-blocked="product => product.qty_available <= 0"
+      @pick="add"
+    />
 
     <ul
       v-if="lines.length"

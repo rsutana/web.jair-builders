@@ -226,6 +226,8 @@ export interface Product {
 
 export interface ProductListMeta {
   counts: { all: number, low: number, out: number, nocost: number, damaged: number }
+  /** Nothing matches the search as typed: these are only spelled like it. */
+  is_close_match: boolean
   stock_value: number | null
 }
 

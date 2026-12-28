@@ -10,7 +10,6 @@ const { storeId, showsSeveral } = useStores()
 const { load: loadCatalog } = useCatalog()
 const { filter, category, brand } = useProductFilters()
 const search = ref('')
-const debouncedSearch = refDebounced(search, 250)
 const page = ref(1)
 const selected = ref<Product | null>(null)
 /** The panel adds a product, or shows and edits the `selected` one. */
@@ -20,7 +19,7 @@ const adjusting = ref<Product | null>(null)
 const adjustOpen = useOpenWhile(adjusting)
 const importOpen = ref(false)
 
-watch([debouncedSearch, filter, category, brand, storeId], () => {
+watch([search, filter, category, brand, storeId], () => {
   page.value = 1
 })
 
@@ -28,13 +27,13 @@ watch([debouncedSearch, filter, category, brand, storeId], () => {
 await loadCatalog()
 
 const { data, status, refresh } = await useAsyncData('products', () => api.get<Paginated<Product> & { meta: ProductListMeta }>('/products', {
-  search: debouncedSearch.value || undefined,
+  search: search.value || undefined,
   filter: filter.value,
   category_id: category.value,
   brand_id: brand.value,
   page: page.value,
   per_page: 50
-}), { watch: [debouncedSearch, filter, category, brand, page] })
+}), { watch: [search, filter, category, brand, page] })
 
 const columns: TableColumn<Product>[] = [
   { accessorKey: 'name', header: 'Product', meta: mainColumn },
@@ -52,9 +51,13 @@ function openPanel(product: Product | null) {
   panelOpen.value = true
 }
 
-function open(_event: Event, row: TableRow<Product>) {
-  openPanel(row.original)
+function show(product: Product) {
+  openPanel(product)
   reloadSelected()
+}
+
+function open(_event: Event, row: TableRow<Product>) {
+  show(row.original)
 }
 
 /** The full record: price history and current stock. What is typed in the form stays. */
@@ -122,7 +125,15 @@ function availableClass(product: Product): string {
         v-model:search="search"
         :by="['category', 'brand']"
         placeholder="Search name, brand, SKU, barcode"
+        @pick="show"
       />
+
+      <p
+        v-if="data?.meta.is_close_match"
+        class="text-sm text-muted"
+      >
+        No exact match for “{{ search }}”. Showing the closest.
+      </p>
 
       <!-- Replaces the table: inside it the box would sit in another box. -->
       <UEmpty
@@ -205,6 +216,7 @@ function availableClass(product: Product): string {
           @saved="onSaved"
           @cancel="panelOpen = false"
           @adjust="adjusting = selected"
+          @open="show"
         />
       </template>
     </USlideover>

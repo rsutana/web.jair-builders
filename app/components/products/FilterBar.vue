@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { ProductListMeta } from '~/types/api'
+import type { Product, ProductListMeta } from '~/types/api'
 
 /**
- * Filters above a product list (Products, Stock on hand): the search and the pickers named in `by`,
+ * Filters above a product list (Products, Stock on hand): the search, which emits a tapped product as `pick`, and the pickers named in `by`,
  * under pills for the stock level when `by` has it (Products shows `ProductsLevelTiles` instead). All but the search live in the URL, read with `useProductFilters()`.
  */
 const props = defineProps<{
@@ -10,12 +10,23 @@ const props = defineProps<{
   /** Products per stock level, from the list's `meta`. */
   counts?: ProductListMeta['counts']
   placeholder: string
+  /** What the list is narrowed to besides these filters, so the search counts the same products. */
+  within?: Record<string, unknown>
 }>()
+const emit = defineEmits<{ pick: [product: Product] }>()
 
 const search = defineModel<string>('search', { required: true })
 
 const { categories, categoryItems, brands, suppliers } = useCatalog()
 const { filter, category, brand, supplier, levels, link } = useProductFilters()
+
+const query = computed(() => ({
+  filter: filter.value,
+  category_id: category.value,
+  brand_id: brand.value,
+  supplier_id: supplier.value,
+  ...props.within
+}))
 
 const pickers = computed(() => [
   { key: 'category' as const, value: category.value, items: categoryItems.value, placeholder: 'All categories', icon: 'i-lucide-tags' },
@@ -36,19 +47,20 @@ const pickers = computed(() => [
       @update:model-value="value => navigateTo(link({ filter: value }))"
     />
     <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-      <UInput
+      <ProductsSearchField
         v-model="search"
-        icon="i-lucide-search"
+        show-all="products"
+        label="Search products"
         :placeholder="placeholder"
+        :query="query"
         class="w-full sm:max-w-sm sm:min-w-56 sm:flex-[1.5]"
-        aria-label="Search products"
+        @pick="product => emit('pick', product)"
       />
-      <USelectMenu
+      <UiSearchSelect
         v-for="picker in pickers"
         :key="picker.key"
         :model-value="picker.value"
         :items="picker.items"
-        value-key="value"
         :icon="picker.icon"
         :placeholder="picker.placeholder"
         :search-input="{ placeholder: `Find ${picker.key}` }"

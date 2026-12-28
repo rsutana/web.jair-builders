@@ -4,11 +4,11 @@ import type { Brand, PriceChange, Product, Unit } from '~/types/api'
 /**
  * Add a product, or view and edit one when `product` is given: same sections, same field order.
  * Editing locks the SKU and the average cost (goods receipts set it), and stock changes go
- * through `adjust`. A new price is saved with the rest; the server logs it.
+ * through `adjust`. While adding, `open` asks for a product that looks the same instead. A new price is saved with the rest; the server logs it.
  * Levels and own prices are per store: of the picked store, or of every open store of the user.
  */
 const props = defineProps<{ product?: Product }>()
-const emit = defineEmits<{ saved: [product: Product], cancel: [], adjust: [] }>()
+const emit = defineEmits<{ saved: [product: Product], cancel: [], adjust: [], open: [product: Product] }>()
 /** Something typed that isn't saved yet. */
 const dirty = defineModel<boolean>('dirty', { default: false })
 
@@ -243,16 +243,22 @@ async function save() {
           class="w-full"
         />
       </UFormField>
+      <ProductsSimilarProducts
+        v-if="!product"
+        :sku="form.sku"
+        :name="form.name"
+        :barcode="form.barcode"
+        @open="found => emit('open', found)"
+      />
       <div class="grid items-end gap-x-3 gap-y-5 sm:grid-cols-[3fr_2fr]">
         <UFormField
           label="Category"
           required
           :error="error?.field('category_id')"
         >
-          <USelectMenu
+          <UiSearchSelect
             v-model="form.category_id"
             :items="categoryItems"
-            value-key="value"
             :icon="categoryIcon"
             placeholder="Pick a category"
             :search-input="{ placeholder: 'Find category' }"
@@ -278,12 +284,11 @@ async function save() {
         info="Brands of the chosen category come first. If yours isn't listed yet, type its name to create it."
         :error="error?.field('brand_id')"
       >
-        <USelectMenu
+        <UiSearchSelect
           v-model="form.brand_id"
           v-model:open="brandOpen"
           v-model:search-term="brandTerm"
           :items="brandItems"
-          value-key="value"
           placeholder="No brand"
           :search-input="{ placeholder: 'Find or type a new brand', maxlength: 120 }"
           :create-item="canAddBrand ? 'always' : false"
@@ -482,10 +487,9 @@ async function save() {
         hint="optional"
         :error="error?.field('preferred_supplier_id')"
       >
-        <USelectMenu
+        <UiSearchSelect
           v-model="form.preferred_supplier_id"
           :items="supplierItems"
-          value-key="value"
           placeholder="None"
           :search-input="{ placeholder: 'Find supplier' }"
           clear

@@ -36,6 +36,10 @@ describe('groupBrands', () => {
     expect(shape(groupBrands(brands, categories, { filter: 'none' }))).toEqual([[null, ['apo', 'Holcim']]])
     expect(groupBrands(brands, categories, { filter: 3 })).toEqual([])
   })
+
+  it('finds a misspelled brand', () => {
+    expect(shape(groupBrands(brands, categories, { search: 'dewlat' }))).toEqual([['Tools', ['DEWALT']]])
+  })
 })
 
 describe('brandPickerItems', () => {

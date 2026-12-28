@@ -12,7 +12,6 @@ const notes = ref('')
 const lines = ref<{ product: Product, qty: string, cost: string }[]>([])
 const suggestions = ref<ReorderSuggestion[]>([])
 const { chosen: storeChosen, mustChoose, target: storeTarget, isMissing: isStoreMissing, payload: inStore } = useStoreChoice()
-const { term: productSearch, results: productResults, clear: clearSearch } = useProductSearch(8, storeTarget)
 const { busy, error, run } = useAction()
 const savingAs = ref<'draft' | 'ordered' | null>(null)
 
@@ -31,7 +30,6 @@ function add(product: Product, suggested?: number) {
     return
   }
   lines.value.push({ product, qty: suggested ? qtyNumber(suggested) : '', cost: product.average_cost != null ? String(product.average_cost) : '' })
-  clearSearch()
 }
 
 async function save(status: 'draft' | 'ordered') {
@@ -101,33 +99,12 @@ async function save(status: 'draft' | 'ordered') {
       </div>
     </div>
 
-    <div class="relative">
-      <UInput
-        v-model="productSearch"
-        icon="i-lucide-search"
-        placeholder="Add a product by name or SKU"
-        class="w-full"
-        aria-label="Add product"
-      />
-      <ul
-        v-if="productResults.length"
-        class="absolute inset-x-0 z-10 mt-1 max-h-64 overflow-y-auto rounded-xl bg-default shadow-lg ring ring-line"
-      >
-        <li
-          v-for="product in productResults"
-          :key="product.id"
-        >
-          <button
-            type="button"
-            class="flex min-h-12 w-full items-center justify-between px-3 text-left hover:bg-sand"
-            @click="add(product)"
-          >
-            <span>{{ product.name }} <span class="text-sm text-muted">· {{ product.sku }}</span></span>
-            <span class="text-sm text-muted">{{ qty(product.qty_available, product.unit) }} available</span>
-          </button>
-        </li>
-      </ul>
-    </div>
+    <ProductsSearchField
+      label="Add product"
+      placeholder="Add a product by name, brand, SKU or barcode"
+      :store-id="storeTarget"
+      @pick="product => add(product)"
+    />
 
     <ul class="flex flex-col gap-2">
       <li

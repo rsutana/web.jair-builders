@@ -12,7 +12,8 @@ const toast = useToast()
 const { load: loadCatalog } = useCatalog()
 const { filter, category, brand, supplier, link } = useProductFilters()
 const search = ref('')
-const debouncedSearch = refDebounced(search, 250)
+/** Movements of only this product, picked in the search, until something else is typed. */
+const ledgerProduct = ref<Product | null>(null)
 const page = ref(1)
 const ledgerPage = ref(1)
 const adjusting = ref<Product | null>(null)
@@ -50,7 +51,7 @@ const sorting = computed<{ id: string, desc: boolean }[]>({
 })
 
 const onHandQuery = computed(() => ({
-  search: debouncedSearch.value || undefined,
+  search: search.value || undefined,
   filter: filter.value,
   category_id: category.value,
   brand_id: brand.value,
@@ -105,10 +106,10 @@ const { sections, tab } = useTabSections('/stock', () => [
 ])
 
 const { data: ledger, status: ledgerStatus, refresh: refreshLedger } = await useAsyncData('stock-ledger', () => api.get<Paginated<StockMovement>>('/stock/movements', {
-  search: debouncedSearch.value || undefined,
+  ...(ledgerProduct.value ? { product_id: ledgerProduct.value.id } : { search: search.value || undefined }),
   page: ledgerPage.value,
   per_page: 50
-}), { watch: [debouncedSearch, ledgerPage], immediate: tab.value === 'ledger' })
+}), { watch: [search, ledgerProduct, ledgerPage], immediate: tab.value === 'ledger' })
 
 watch(tab, (value) => {
   if (value === 'ledger') {
@@ -126,6 +127,19 @@ const ledgerColumns = computed<TableColumn<StockMovement>[]>(() => [
   { accessorKey: 'balance_after', header: () => h('span', { class: 'block text-right' }, 'Balance') },
   { accessorKey: 'user', header: 'By', meta: hideBelow.xl }
 ])
+
+function showMovements(product: Product) {
+  ledgerPage.value = 1
+  search.value = product.name
+  ledgerProduct.value = product
+}
+
+watch(search, (value) => {
+  ledgerPage.value = 1
+  if (value !== ledgerProduct.value?.name) {
+    ledgerProduct.value = null
+  }
+})
 
 function onHandClass(product: Product): string {
   return product.stock_status === 'out' ? 'text-error' : product.stock_status === 'low' ? 'text-warning' : ''
@@ -181,16 +195,26 @@ async function confirmDamaged() {
           v-model:search="search"
           :by="['level', 'category', 'brand', 'supplier']"
           :counts="stock?.meta.counts"
-          placeholder="Search name or SKU"
+          :within="{ is_active: 1 }"
+          placeholder="Search name, brand, SKU, barcode"
+          @pick="product => adjusting = product"
         />
-        <UInput
+        <ProductsSearchField
           v-else-if="tab === 'ledger'"
           v-model="search"
-          icon="i-lucide-search"
+          show-all="movements"
           placeholder="Search product or document no."
           class="w-full sm:max-w-sm"
-          aria-label="Search movements"
+          label="Search movements"
+          @pick="showMovements"
         />
+
+        <p
+          v-if="tab === 'onhand' && stock?.meta.is_close_match"
+          class="text-sm text-muted"
+        >
+          No exact match for “{{ search }}”. Showing the closest.
+        </p>
 
         <!-- Replaces the table: inside it the box would sit in another box. -->
         <UEmpty
