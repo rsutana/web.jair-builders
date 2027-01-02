@@ -1,0 +1,113 @@
+<style>
+  .splash {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: #23394A;
+    color: #fff;
+    font-family: system-ui, sans-serif;
+    line-height: 1.3;
+  }
+
+  .splash-brand {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .splash-logo {
+    box-sizing: border-box;
+    width: 64px;
+    height: 64px;
+    padding: 8px;
+    border-radius: 12px;
+    background: #fff;
+  }
+
+  .splash-name {
+    font-size: 24px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .splash-tagline {
+    color: #C9D4DD;
+    font-size: 15px;
+  }
+
+  .splash-bar {
+    height: 5px;
+    margin-top: 28px;
+    overflow: hidden;
+    border-radius: 5px;
+    background: #4E6A80;
+  }
+
+  .splash-bar-piece {
+    width: 30%;
+    height: 100%;
+    border-radius: 5px;
+    background: #F5B700;
+    animation: splash-slide 1.5s linear infinite;
+  }
+
+  /* Its room is kept from the start, so nothing moves when it shows. */
+  .splash-late {
+    max-width: 320px;
+    min-height: 42px;
+    margin: 24px 0 0;
+    color: #C9D4DD;
+    font-size: 16px;
+    text-align: center;
+    visibility: hidden;
+    opacity: 0;
+    animation: splash-show 0.3s 15s forwards;
+  }
+
+  .splash-late a {
+    color: #fff;
+    text-decoration: underline;
+  }
+
+  /* In widths of the piece: 30% of the bar, so 334% is just past its end. */
+  @keyframes splash-slide {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(334%); }
+  }
+
+  @keyframes splash-show {
+    to { visibility: visible; opacity: 1; }
+  }
+
+  @media (max-width: 479px) {
+    .splash-brand { gap: 12px; }
+    .splash-logo { width: 56px; height: 56px; }
+    .splash-name { font-size: 20px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .splash-bar-piece { animation-duration: 10s; }
+  }
+</style>
+<div class="splash">
+  <div>
+    <div class="splash-brand">
+      <svg class="splash-logo" aria-hidden="true" viewBox="370 236 1173 1202">
+        <path fill="#F68A06" d="M386 252H541V335H633V252H790V335H878V252H1034V335H1124V252H1283V335H1371V252H1527V475H386Z M386 611H631V783H386Z M1011 611H1527V779H1205V1422H1011Z" />
+        <path fill="#04820F" d="M741 611C855 611 932 683 926 805V1422H386V1077C512 1077 568 1150 558 1250H741Z" />
+      </svg>
+      <div>
+        <div class="splash-name">Jair Builders, OPC</div>
+        <div class="splash-tagline">Inventory &amp; POS</div>
+      </div>
+    </div>
+    <div class="splash-bar" role="progressbar" aria-label="Loading">
+      <div class="splash-bar-piece"></div>
+    </div>
+  </div>
+  <p class="splash-late">This is taking longer than usual. Check your connection, then <a href="">reload</a>.</p>
+</div>

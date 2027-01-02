@@ -141,6 +141,8 @@ Reports render generically from the API's `columns[].type` via `utils/report-for
 
 Built with an empty `NUXT_PUBLIC_API_BASE` (same address as the API) by `api.jair-builders/deploy/hostinger/build.mjs`. Its Content Security Policy blocks inline scripts and every address but ours and Iconify's: a new outside service, script or font must be added there. See `api.jair-builders/docs/deploy-hostinger.md`.
 
+**Splash** (`app/spa-loading-template.html`): logo, name and a sliding bar, written into the generated page; Nuxt removes it when the first screen is ready (after `/me` and the lookups). HTML, CSS and inline SVG only: it shows before any script or stylesheet of ours, and the security policy blocks inline scripts. Its colors and logo are copies from `main.css` and `AppLogo.vue`: change both. `server/plugins/splash-first.ts` moves the stylesheet link behind it, in the head it would keep the page blank.
+
 ## Verify before reporting done
 
 ```bash

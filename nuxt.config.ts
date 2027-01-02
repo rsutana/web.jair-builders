@@ -44,6 +44,9 @@ export default defineNuxtConfig({
     }
   },
 
+  // Shown until the first screen is ready. Path from `app/`.
+  spaLoadingTemplate: 'spa-loading-template.html',
+
   runtimeConfig: {
     public: {
       apiBase: 'http://localhost:8080'
